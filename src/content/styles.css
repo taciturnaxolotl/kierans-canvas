@@ -967,54 +967,81 @@ html[data-kc-theme="dark"][data-kc-dark-pdf] :is(.kc-pdf-frame, #doc_preview ifr
 /* ---------- course grades: goals + what-if ---------- */
 
 .kc-whatif {
+	--kc-w-accent: var(--kc-link, var(--ic-brand-primary, #0374b5));
+	--kc-w-muted: var(--kc-text-muted, #6b7780);
+	--kc-w-line: var(--kc-border, #d7dade);
 	display: grid;
-	gap: 0.55rem;
+	gap: 0.9rem;
 	margin: 0 0 1.25rem;
-	padding: 0.9rem 1rem 1rem;
-	border: 1px solid var(--kc-border, #d7dade);
+	padding: 1rem 1rem 0.85rem;
+	border: 1px solid var(--kc-w-line);
 	border-radius: 12px;
 	background: var(--kc-surface, #fff);
 	color: var(--kc-text, #273540);
 	font-size: 0.875rem;
 }
+.kc-wi-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .kc-whatif h2 {
 	margin: 0 !important;
 	padding: 0 !important;
 	border: 0 !important;
-	color: inherit !important;
+	color: var(--kc-w-muted) !important;
 	font-size: 0.75rem !important;
 	font-weight: 700 !important;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-	opacity: 0.75;
 }
-.kc-whatif-now { display: flex; align-items: baseline; gap: 0.5rem; }
-.kc-whatif-now > span:first-child { color: var(--kc-text-muted, #6b7780); }
-.kc-whatif-now strong { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.kc-whatif-letter { font-weight: 700; color: var(--kc-link, var(--ic-link-color, #0374b5)); }
-.kc-whatif-row { display: flex; align-items: center; gap: 0.5rem; margin: 0; flex-wrap: wrap; }
-.kc-whatif-row :is(select, input) {
-	width: auto !important;
-	height: auto !important;
-	margin: 0 !important;
-	padding: 0.25rem 0.45rem !important;
-	border: 1px solid var(--kc-border, #c7cdd1) !important;
-	border-radius: 7px !important;
-	background: var(--kc-elevated, #f5f6f7) !important;
-	color: inherit !important;
-	font: inherit !important;
-	font-variant-numeric: tabular-nums !important;
-}
-.kc-whatif-row input { width: 4.2rem !important; text-align: center; }
-.kc-whatif-verdict { margin: -0.15rem 0 0.25rem; color: var(--kc-text-muted, #6b7780); }
-.kc-whatif-verdict b { color: var(--kc-text, #273540); font-variant-numeric: tabular-nums; }
-.kc-whatif-verdict.kc-good b { color: #2f8f5b; }
-.kc-whatif-verdict.kc-bad b { color: #d63c4f; }
-.kc-whatif-left summary { cursor: pointer; color: var(--kc-text-muted, #6b7780); font-size: 0.8rem; }
-.kc-whatif-left ul { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.8rem; }
-.kc-whatif-left li { display: flex; justify-content: space-between; gap: 0.5rem; }
-.kc-whatif-left li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kc-whatif-left li span { flex: none; color: var(--kc-text-muted, #6b7780); }
-.kc-whatif-note { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--kc-text-muted, #6b7780); }
+.kc-wi-now { display: flex; align-items: baseline; gap: 0.4rem; }
+.kc-wi-now strong { font-size: 1.5rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.kc-wi-chip-letter { color: var(--kc-w-accent); font-weight: 700; }
 
-.kc-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2147483000; pointer-events: none; }
+/* The grade bar: cutoffs as ticks, a solid dot for now, a ring for where you'd land. */
+.kc-bar {
+	position: relative;
+	height: 8px;
+	margin: 0.25rem 0.35rem 1.35rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--kc-text, #273540) 9%, transparent);
+}
+.kc-bar-goal { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: color-mix(in srgb, var(--kc-w-accent) 30%, transparent); }
+.kc-bar-tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--kc-w-line); }
+.kc-bar-tick i { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); color: var(--kc-w-muted); font-size: 0.6875rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+.kc-bar-tick.kc-on i { color: var(--kc-w-accent); font-weight: 700; }
+.kc-bar-mark { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); }
+.kc-bar-now { background: var(--kc-text, #273540); box-shadow: 0 0 0 2px var(--kc-surface, #fff); z-index: 2; }
+.kc-bar-proj { border: 2.5px solid var(--kc-w-accent); background: var(--kc-surface, #fff); z-index: 1; transition: left 0.12s ease-out; }
+
+.kc-wi-section { display: grid; gap: 0.45rem; padding-top: 0.8rem; border-top: 1px solid var(--kc-w-line); }
+.kc-wi-label { color: var(--kc-w-muted); font-size: 0.75rem; font-weight: 600; }
+.kc-wi-slider-label { display: flex; justify-content: space-between; margin: 0; }
+.kc-wi-slider-label output { color: var(--kc-text, #273540); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.kc-wi-chips { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.3rem; }
+.kc-wi-chip {
+	min-width: 0;
+	padding: 0.3rem 0;
+	border: 1px solid var(--kc-w-line);
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+.kc-wi-chip:hover { border-color: color-mix(in srgb, var(--kc-text, #273540) 30%, var(--kc-w-line)); }
+.kc-wi-chip[aria-pressed="true"] { border-color: var(--kc-w-accent); background: var(--kc-w-accent); color: var(--kc-on-link, #fff); }
+
+.kc-wi-answer { margin: 0; color: var(--kc-w-muted); }
+.kc-wi-answer strong, .kc-wi-answer b { color: var(--kc-text, #273540); font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kc-wi-answer.kc-good strong { color: #2f8f5b; }
+.kc-wi-answer.kc-bad strong { color: #d63c4f; }
+
+.kc-whatif input[type="range"] { width: 100%; margin: 0; accent-color: var(--kc-w-accent); }
+
+.kc-wi-left { padding-top: 0.6rem; border-top: 1px solid var(--kc-w-line); }
+.kc-wi-left summary { cursor: pointer; color: var(--kc-w-muted); font-size: 0.8rem; }
+.kc-wi-left ul { list-style: none; margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.8rem; }
+.kc-wi-left li { display: flex; justify-content: space-between; gap: 0.5rem; }
+.kc-wi-left li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-wi-left li span { flex: none; color: var(--kc-w-muted); }

@@ -59,8 +59,6 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 	const panel = h("section", { class: "kc-whatif", "aria-label": "Grade goals" });
 	host.prepend(panel);
 
-	// Expected average on what's left; starts at the current grade.
-	let assume: number | null = null;
 
 	const cutoffsFor = (s: Settings): Cutoff[] => {
 		const own = course ? resolveGrade(course, s, facts).cutoffs : null;
@@ -75,92 +73,132 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 		const current = courseGrade(groups, weighted);
 		const left = remaining(groups);
 		const leftPoints = left.reduce((n, a) => n + a.pointsPossible, 0);
-		const avg = assume ?? Math.round(current ?? 90);
-		const projected = courseGrade(groups, weighted, { fill: avg / 100 });
 
-		const goal = s.gradeGoals[courseId] ?? cutoffs.find((c) => current !== null && c.min > current)?.letter ?? cutoffs[0]?.letter ?? "A";
-		const target = cutoffs.find((c) => c.letter === goal)?.min ?? 90;
+		// Goal letters: a couple below where you are, up to the top.
+		const passing = cutoffs.filter((c) => c.min > 0);
+		const here = passing.findIndex((c) => current !== null && current >= c.min);
+		// Low to high, like the bar: up to two letters below where you are, and everything above.
+		const chips = passing.slice(0, Math.min(passing.length, (here < 0 ? passing.length : here) + 3)).slice(0, 5).reverse();
+		const goal = s.gradeGoals[courseId] ?? passing[Math.max(0, here - 1)]?.letter ?? passing[0]?.letter ?? "A";
+		const target = passing.find((c) => c.letter === goal)?.min ?? 90;
 		const need = neededAverage(groups, weighted, target);
+
+		// The bar spans from a little under the lowest letter on offer, to 100.
+		const lows = [current ?? 100, ...chips.map((c) => c.min)];
+		const floor = Math.max(0, Math.floor(Math.min(...lows) - 3));
+		const at = (p: number) => `${Math.max(0, Math.min(100, ((p - floor) / (100 - floor)) * 100))}%`;
+
+		const projectedMark = h("span", { class: "kc-bar-mark kc-bar-proj", title: "Where you'd finish" });
+		const projectedText = h("b", {});
+		const projectedLetter = h("span", { class: "kc-wi-chip-letter" });
+		const sliderValue = h("output", {});
+		const showProjection = (avg: number) => {
+			const p = courseGrade(groups, weighted, { fill: avg / 100 });
+			sliderValue.textContent = `${avg}%`;
+			projectedText.textContent = pct(p);
+			projectedLetter.textContent = letterOf(p);
+			projectedMark.style.left = at(p ?? 0);
+		};
+
+		const bar = h(
+			"div",
+			{ class: "kc-bar", role: "img", "aria-label": `Now ${pct(current)}; ${goal} starts at ${target}%` },
+			h("span", { class: "kc-bar-goal", style: `left:${at(target)};right:${100 - parseFloat(at(passing.find((c) => c.min > target)?.min ?? 100))}%` }),
+			// Every cutoff gets a tick; only the letters you can aim for get a label.
+			...passing
+				.filter((c) => c.min >= floor && c.min <= 100)
+				.map((c) =>
+					h("span", { class: `kc-bar-tick${c.letter === goal ? " kc-on" : ""}`, style: `left:${at(c.min)}` }, chips.some((x) => x.letter === c.letter) ? h("i", {}, c.letter) : ""),
+				),
+			current !== null ? h("span", { class: "kc-bar-mark kc-bar-now", style: `left:${at(current)}`, title: "Now" }) : null,
+			left.length ? projectedMark : null,
+		);
+
 		const verdict =
 			need === null
-				? h("p", { class: "kc-whatif-verdict" }, "Everything is graded.")
+				? h("p", { class: "kc-wi-answer" }, "Everything is graded.")
 				: need === 0
-					? h("p", { class: "kc-whatif-verdict kc-good" }, h("b", {}, "Locked in."), ` Even zeros on the rest keep a ${goal}.`)
+					? h("p", { class: "kc-wi-answer kc-good" }, h("strong", {}, "Locked in"), " even with zeros on the rest")
 					: need === Infinity
-						? h("p", { class: "kc-whatif-verdict kc-bad" }, h("b", {}, "Out of reach."), ` A ${goal} isn't possible on what's left.`)
+						? h("p", { class: "kc-wi-answer kc-bad" }, h("strong", {}, "Out of reach"), " even with full marks")
 						: h(
 								"p",
-								{ class: `kc-whatif-verdict${need > 100 ? " kc-bad" : ""}` },
+								{ class: `kc-wi-answer${need > 100 ? " kc-bad" : ""}` },
 								"Average ",
-								h("b", {}, pct(Math.ceil(need * 10) / 10)),
-								` on the rest`,
-								need > 100 ? " (needs extra credit)." : ".",
+								h("strong", {}, pct(Math.ceil(need * 10) / 10)),
+								need > 100 ? " on the rest, with extra credit" : " on the rest",
 							);
 
-		const leftList = left.length
-			? h(
-					"details",
-					{ class: "kc-whatif-left" },
-					h("summary", {}, `${left.length} still to be graded · ${leftPoints} pts`),
-					h(
-						"ul",
-						{},
-						...left.map((a) => {
-							const info = byId.get(a.id)!;
-							return h("li", {}, h("a", { href: info.html_url }, info.name), h("span", {}, `${a.pointsPossible} pts`));
-						}),
-					),
-				)
-			: "";
+		const avg0 = Math.max(0, Math.min(100, Math.round(current ?? 90)));
+		const slider = h("input", {
+			type: "range",
+			min: 0,
+			max: 100,
+			step: 1,
+			value: String(avg0),
+			"data-key": "assume",
+			"aria-label": "Average on remaining work",
+			oninput: (e: Event) => showProjection(Number((e.target as HTMLInputElement).value)),
+		});
+
 		panel.replaceChildren(
-			h("h2", {}, "What if"),
+			h(
+				"header",
+				{ class: "kc-wi-head" },
+				h("h2", {}, "What if"),
+				h("span", { class: "kc-wi-now" }, h("strong", {}, pct(current)), h("span", { class: "kc-wi-chip-letter" }, letterOf(current))),
+			),
+			bar,
 			h(
 				"div",
-				{ class: "kc-whatif-now" },
-				h("span", {}, "Now"),
-				h("strong", {}, pct(current)),
-				h("span", { class: "kc-whatif-letter" }, letterOf(current)),
-			),
-			h(
-				"label",
-				{ class: "kc-whatif-row" },
-				h("span", {}, "To finish with"),
+				{ class: "kc-wi-section" },
+				h("span", { class: "kc-wi-label" }, "Aim for"),
 				h(
-					"select",
-					{
-						"data-key": "goal",
-						onchange: (e: Event) => void saveSettings({ gradeGoals: { ...settings().gradeGoals, [courseId]: (e.target as HTMLSelectElement).value } }),
-					},
-					...cutoffs.filter((c) => c.min > 0).map((c) => h("option", { value: c.letter, selected: c.letter === goal }, `${c.letter} (${c.min}%)`)),
+					"div",
+					{ class: "kc-wi-chips", role: "group", "aria-label": "Target letter" },
+					...chips.map((c) =>
+						h(
+							"button",
+							{
+								type: "button",
+								class: "kc-wi-chip",
+								"data-key": `goal:${c.letter}`,
+								"aria-pressed": String(c.letter === goal),
+								title: `${c.min}% and up`,
+								onclick: () => void saveSettings({ gradeGoals: { ...settings().gradeGoals, [courseId]: c.letter } }),
+							},
+							c.letter,
+						),
+					),
 				),
-			),
-			verdict,
-			h(
-				"label",
-				{ class: "kc-whatif-row" },
-				h("span", {}, "If I average"),
-				h("input", {
-					type: "number",
-					min: 0,
-					max: 150,
-					step: 1,
-					value: String(avg),
-					"data-key": "assume",
-					"aria-label": "Average on remaining work, in percent",
-					oninput: (e: Event) => {
-						const v = parseFloat((e.target as HTMLInputElement).value);
-						assume = Number.isFinite(v) ? v : null;
-						render();
-					},
-				}),
-				h("span", {}, "%"),
+				verdict,
 			),
 			left.length
-				? h("p", { class: "kc-whatif-verdict" }, "I finish at ", h("b", {}, pct(projected)), `${letterOf(projected) ? ` ${letterOf(projected)}` : ""}.`)
-				: h("p", { class: "kc-whatif-verdict" }, "Nothing left to grade."),
-			leftList,
-			h("p", { class: "kc-whatif-note" }, "Click any score on the left to try Canvas's own what-if for one assignment."),
+				? h(
+						"div",
+						{ class: "kc-wi-section" },
+						h("label", { class: "kc-wi-label kc-wi-slider-label" }, "If I average", sliderValue),
+						slider,
+						h("p", { class: "kc-wi-answer" }, "Finish at ", projectedText, " ", projectedLetter),
+					)
+				: "",
+			left.length
+				? h(
+						"details",
+						{ class: "kc-wi-left" },
+						h("summary", {}, `${left.length} still to be graded · ${leftPoints} pts`),
+						h(
+							"ul",
+							{},
+							...left.map((a) => {
+								const info = byId.get(a.id)!;
+								return h("li", {}, h("a", { href: info.html_url }, info.name), h("span", {}, `${a.pointsPossible} pts`));
+							}),
+						),
+					)
+				: "",
 		);
+		showProjection(avg0);
 	};
 
 	render();
