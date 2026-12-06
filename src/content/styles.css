@@ -103,6 +103,22 @@ html[data-kc-theme] body .header-bar {
 	border-bottom: 1px solid var(--kc-border) !important;
 	padding-inline: 0 !important;
 }
+/*
+ * Canvas lets wide tables (the course grades summary, at laptop widths)
+ * spill out of their column and under the right sidebar. Keep them in
+ * their column and let them scroll sideways instead. Not theme-specific.
+ */
+#content :is(div, section):has(> table.ic-Table) {
+	max-width: 100%;
+	overflow-x: auto;
+}
+/* The grades summary fits its column if dates and the icon column may wrap. */
+#grades_summary :is(td.due, td.details) { white-space: normal !important; }
+#grades_summary td.details { min-width: 0 !important; }
+#grades_summary td.title { min-width: 0 !important; }
+#grades_summary :is(th, td) { padding-inline: 0.45rem !important; }
+#grades_summary thead th, #grades_summary thead th :is(a, button, span) { letter-spacing: 0 !important; }
+
 html[data-kc-theme] body table.ic-Table {
 	border-collapse: separate !important;
 	border-spacing: 0;
