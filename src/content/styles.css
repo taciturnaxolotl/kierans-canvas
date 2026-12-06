@@ -95,6 +95,9 @@ html[data-kc-theme] body :is(.Button--primary, .btn-primary, .nav-badge, .menu-i
  * its white page. On a themed page the strip should vanish into the page,
  * and the tables become proper cards.
  */
+html[data-kc-theme] body :is(#breadcrumbs, #breadcrumbs *, .ic-app-crumbs) {
+	background-color: transparent !important;
+}
 html[data-kc-theme] body .header-bar {
 	background-color: transparent !important;
 	border-bottom: 1px solid var(--kc-border) !important;
