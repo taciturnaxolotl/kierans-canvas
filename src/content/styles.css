@@ -469,7 +469,8 @@ html[data-kc-card-grades-hover] .ic-DashboardCard:is(:hover, :has(:focus-visible
 	padding: 3px;
 	margin-bottom: 0.75rem;
 	border-radius: 11px;
-	background: var(--kc-t-raised);
+	/* A tint of the text color, so the track reads on any page, however pale. */
+	background: color-mix(in srgb, var(--kc-t-text) 9%, var(--kc-t-surface));
 }
 .kc-todo-tabs button {
 	display: inline-flex;
@@ -486,7 +487,7 @@ html[data-kc-card-grades-hover] .ic-DashboardCard:is(:hover, :has(:focus-visible
 	font-weight: 600;
 	cursor: pointer;
 }
-.kc-todo-tabs button[aria-selected="true"] {
+.kc-todo-tabs button[aria-pressed="true"] {
 	background: var(--kc-t-surface);
 	color: var(--kc-t-text);
 	box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
@@ -654,7 +655,7 @@ a.kc-item-title:focus-visible { outline: none; }
 	filter: brightness(1.08);
 	box-shadow: 0 3px 0 color-mix(in srgb, var(--kc-t-accent) 60%, black);
 }
-.kc-todo-tabs button:not([aria-selected="true"]):hover { color: var(--kc-t-text); background: color-mix(in srgb, var(--kc-t-surface) 55%, transparent); }
+.kc-todo-tabs button:not([aria-pressed="true"]):hover { color: var(--kc-t-text); background: color-mix(in srgb, var(--kc-t-surface) 55%, transparent); }
 .kc-todo-tabs button { transition: background-color 0.15s, color 0.15s; }
 .kc-group-head:hover { color: var(--kc-t-muted); }
 .kc-todo-range:hover { border-color: color-mix(in srgb, var(--kc-t-text) 25%, var(--kc-t-border)) !important; }
