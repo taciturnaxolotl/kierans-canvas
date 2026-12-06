@@ -168,6 +168,11 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 	const table = document.querySelector("table.student_grades");
 	if (!table) return { stop() {} };
 
+	// Canvas heads the table "Courses I'm Taking"; matched by text, so other
+	// languages and any other headings stay as Canvas wrote them.
+	const heading = [...document.querySelectorAll("#content h2")].find((el) => el.textContent?.trim() === "Courses I'm Taking");
+	if (heading) heading.textContent = "Current Courses";
+
 	const courses = await allCourses().catch(() => [] as Course[]);
 	const facts: Facts = { syllabus: readSyllabusCache(), scored: new Map() };
 	const open = new Set<string>();
@@ -401,6 +406,7 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 		stop() {
 			panel.remove();
 			cells.forEach((c) => c.remove());
+			if (heading) heading.textContent = "Courses I'm Taking";
 		},
 		update: render,
 	};
