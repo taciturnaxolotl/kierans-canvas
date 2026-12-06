@@ -103,6 +103,12 @@ let pop: HTMLElement | null = null;
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 let current: HTMLElement | null = null;
+let currentKey: string | null = null;
+const keyOf = (i: PlannerItem) => `${i.plannable_type}:${i.plannable_id}`;
+/** The newest card element for each item: re-renders replace cards under a still pointer. */
+const latest = new Map<string, { card: HTMLElement; i: PlannerItem; label: string }>();
+/** The item the pointer (or keyboard) is on, waiting out the open delay. */
+let pendingKey: string | null = null;
 const POP_ID = "kc-preview";
 
 function hide() {
@@ -110,13 +116,14 @@ function hide() {
 	hideTimer = setTimeout(closePreview, 120);
 }
 
-async function show(card: HTMLElement, i: PlannerItem) {
+async function show(card: HTMLElement, i: PlannerItem, label: string) {
 	clearTimeout(hideTimer);
 	if (current === card) return;
 	closePreview();
 	current = card;
+	currentKey = keyOf(i);
 	const content = h("div", { class: "kc-preview-body" }, h("p", { class: "kc-preview-empty" }, "Loading…"));
-	pop = h("aside", { id: POP_ID, class: "kc-preview kc-keep", role: "tooltip" }, h("h3", {}, i.plannable.title), content);
+	pop = h("aside", { id: POP_ID, class: "kc-preview kc-keep", role: "tooltip" }, label ? h("span", { class: "kc-preview-course" }, label) : "", h("h3", {}, i.plannable.title), content);
 	pop.style.setProperty("--kc-c", card.style.getPropertyValue("--kc-c"));
 	pop.addEventListener("mouseenter", () => clearTimeout(hideTimer));
 	pop.addEventListener("mouseleave", hide);
@@ -142,20 +149,41 @@ async function show(card: HTMLElement, i: PlannerItem) {
  * when keyboard focus lands in it. Escape, scrolling, or the card going
  * away (a re-render under the cursor) closes it.
  */
-export function previewOnHover(card: HTMLElement, i: PlannerItem) {
+export function previewOnHover(card: HTMLElement, i: PlannerItem, label = "") {
+	const key = keyOf(i);
+	latest.set(key, { card, i, label });
+	// A re-render replaced the card this preview belongs to: follow the new one.
+	if (pop && currentKey === key) {
+		current = card;
+		card.setAttribute("aria-describedby", POP_ID);
+		clearTimeout(hideTimer);
+	}
 	const soon = () => {
 		clearTimeout(showTimer);
 		clearTimeout(hideTimer);
-		showTimer = setTimeout(() => card.isConnected && void show(card, i), 350);
+		pendingKey = key;
+		showTimer = setTimeout(() => {
+			const target = latest.get(key);
+			if (pendingKey === key && target?.card.isConnected) void show(target.card, target.i, target.label);
+		}, 350);
+	};
+	const leave = () => {
+		if (pendingKey === key) pendingKey = null;
+		hide();
 	};
 	card.addEventListener("mouseenter", soon);
-	card.addEventListener("mouseleave", hide);
+	card.addEventListener("mouseleave", leave);
 	card.addEventListener("focusin", (e) => {
 		if ((e.target as Element).matches(":focus-visible")) soon();
 	});
 	card.addEventListener("focusout", (e) => {
-		if (!card.contains(e.relatedTarget as Node)) hide();
+		if (!card.contains(e.relatedTarget as Node)) leave();
 	});
+}
+
+/** After a re-render: close the preview only if its card is truly gone. */
+export function closeOrphanedPreview() {
+	if (pop && !current?.isConnected) closePreview();
 }
 
 export function closePreview() {
@@ -165,7 +193,16 @@ export function closePreview() {
 	pop = null;
 	current?.removeAttribute("aria-describedby");
 	current = null;
+	currentKey = null;
 }
 
 addEventListener("keydown", (e: KeyboardEvent) => e.key === "Escape" && pop && closePreview());
-addEventListener("scroll", () => pop && closePreview(), { capture: true, passive: true });
+// Scrolling the page moves the card out from under the preview; scrolling
+// the preview itself is just reading it.
+addEventListener(
+	"scroll",
+	(e) => {
+		if (pop && !pop.contains(e.target as Node)) closePreview();
+	},
+	{ capture: true, passive: true },
+);

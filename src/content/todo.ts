@@ -4,7 +4,7 @@ import { allCourses, cached, courseColors, courseIdFrom, getAll, type Course } f
 import { h, keepFocus, onMutate, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
 import { icon } from "./icons";
-import { closePreview, previewOnHover } from "./preview";
+import { closeOrphanedPreview, closePreview, previewOnHover } from "./preview";
 import { courseOf, dueOf, isDone, loadPlanner, NEWS_TYPES, planner, TASK_TYPES, withinOverdueLimit, type PlannerItem } from "./planner";
 
 type Tab = "tasks" | "news" | "done";
@@ -111,14 +111,15 @@ export function betterTodo(get: () => Settings): Feature {
 				pts ? h("span", {}, `${pts} pts`) : null,
 			),
 		);
-		previewOnHover(el, i);
+		previewOnHover(el, i, code(i));
 		return el;
 	};
 
-	const render = () => keepFocus(root, renderNow);
+	const render = () => {
+		keepFocus(root, renderNow);
+		closeOrphanedPreview();
+	};
 	const renderNow = () => {
-		// The cards are about to be replaced; a preview would point at nothing.
-		if (!root.contains(document.activeElement)) closePreview();
 		const s = get();
 		const now = new Date();
 		const horizon = now.getTime() + s.todoRange * 864e5;
