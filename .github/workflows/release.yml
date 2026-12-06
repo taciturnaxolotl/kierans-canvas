@@ -1,0 +1,61 @@
+# Push a tag like v0.2.0 (matching package.json) to build, test, and release.
+# Store uploads run only once their secrets are set, so this works before
+# either store account exists.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # Names the Chrome uploader reads on its own.
+      EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+      PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+      CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+
+      - name: Tag matches package.json
+        run: |
+          want="v$(jq -r .version package.json)"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME but package.json says $want"; exit 1; }
+
+      - run: bun test
+      - run: bun run typecheck
+      - run: bun run zip
+      - run: bunx web-ext lint --source-dir dist/firefox
+
+      # Mozilla wants the source behind minified builds.
+      - run: git archive --format=zip -o "dist/kierans-canvas-source-${GITHUB_REF_NAME#v}.zip" HEAD
+
+      - name: GitHub release
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Chrome Web Store
+        if: env.REFRESH_TOKEN != ''
+        # No command means upload, then submit for review and publish.
+        run: bunx chrome-webstore-upload-cli --source "dist/kierans-canvas-chrome-${GITHUB_REF_NAME#v}.zip"
+
+      - name: Firefox Add-ons
+        if: env.AMO_JWT_SECRET != ''
+        run: >
+          bunx web-ext sign --channel listed
+          --source-dir dist/firefox
+          --upload-source-code "dist/kierans-canvas-source-${GITHUB_REF_NAME#v}.zip"
+          --api-key "$AMO_JWT_ISSUER"
+          --api-secret "$AMO_JWT_SECRET"
+          --approval-timeout 0
