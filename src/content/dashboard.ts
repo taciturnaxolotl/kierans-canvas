@@ -1,5 +1,6 @@
 import type { Settings } from "../shared/settings";
 import { formatDue } from "../shared/time";
+import { liftForDark, parseColor, toHex } from "../shared/color";
 import { gradeFor } from "../shared/gpa";
 import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canvas";
 import { isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts } from "./grading";
@@ -73,13 +74,19 @@ export function dashboard(get: () => Settings): Feature {
 
 	const paintNow = () => {
 		const s = get();
-		const key = JSON.stringify([s.gpaScale, s.gpaLetters, s.gpaSources, s.cardGrades, s.cardTasks, s.cardTasksMax, s.hideCompleted, s.relativeDates, s.use24h, s.cardTasksPastDue, version]);
+		const key = JSON.stringify([document.documentElement.getAttribute("data-kc-theme"), s.gpaScale, s.gpaLetters, s.gpaSources, s.cardGrades, s.cardTasks, s.cardTasksMax, s.hideCompleted, s.relativeDates, s.use24h, s.cardTasksPastDue, version]);
 		const now = Date.now();
 		for (const card of document.querySelectorAll<HTMLElement>(".ic-DashboardCard")) {
 			const id = cardCourse(card);
 			if (!id) continue;
 			const hero = (card.querySelector(".ic-DashboardCard__header_hero") as HTMLElement | null)?.style.backgroundColor;
-			if (hero) card.style.setProperty("--kc-card", hero);
+			if (hero) {
+				card.style.setProperty("--kc-card", hero);
+				// The course color as text: as-is on light pages, lifted to read on dark ones.
+				const rgb = parseColor(hero);
+				const dark = document.documentElement.getAttribute("data-kc-theme") === "dark";
+				if (rgb) card.style.setProperty("--kc-card-ink", dark ? toHex(liftForDark(rgb, 0.22)) : hero);
+			}
 			// Up to date unless the settings or data changed, or React threw our bits away.
 			// (Not every card gets a badge, so "has a badge" can't be the test.)
 			const intact = (card.getAttribute("data-kc-badge") !== "1" || card.querySelector(".kc-grade")) && (!s.cardTasks || card.querySelector(".kc-tasks"));

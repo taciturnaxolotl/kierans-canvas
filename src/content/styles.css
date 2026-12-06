@@ -326,6 +326,11 @@ html[data-kc-nice-cards] .ic-DashboardCard__header-button-bg { display: none !im
 html[data-kc-nice-cards] .ic-DashboardCard__header_content {
 	padding: 0.85rem 1rem 0.35rem !important;
 }
+/* The whole title, "…" included, in the course's color. */
+.ic-DashboardCard[style*="--kc-card-ink"] .ic-DashboardCard__header-title,
+.ic-DashboardCard[style*="--kc-card-ink"] .ic-DashboardCard__header-title * {
+	color: var(--kc-card-ink) !important;
+}
 html[data-kc-nice-cards] .ic-DashboardCard__header-title {
 	font-size: 1rem !important;
 	font-weight: 700 !important;

@@ -59,7 +59,10 @@ function classify(el: Element, cs: CSSStyleDeclaration): Reading {
 		} else if (L > 0.55) roles.push("ink");
 	}
 
-	const fg = parseColor(cs.color);
+	// A color set inline is a deliberate content color (course colors, an
+	// instructor's highlighted text); recoloring it as "Canvas blue" erases it.
+	const inlineColor = !!(el as HTMLElement).style?.color;
+	const fg = inlineColor ? null : parseColor(cs.color);
 	if (fg && !roles.includes("ink")) {
 		const L = luminance(fg);
 		if (chroma(fg) < GRAY) {
