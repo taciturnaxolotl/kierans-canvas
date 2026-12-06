@@ -1,7 +1,6 @@
 import { CARD_PALETTES, FONTS, PALETTE_KEYS, THEME_PRESETS } from "../shared/palettes";
 import { DEFAULTS, loadSettings, saveSettings, type SettingKey, type Settings, type ThemeMode } from "../shared/settings";
 import type { NativeFlag, NativeRequest, NativeState } from "../content/native";
-import { syncSites } from "../shared/sites";
 
 type El = HTMLElement;
 
@@ -332,55 +331,13 @@ function canvasSection(): El {
 	);
 }
 
-// ---------- other canvas sites ----------
-
-async function addSite(origin: string) {
-	// The request has to be first in the click handler, with no await before
-	// it, or Firefox no longer counts it as a user action. Firefox also closes
-	// the popup when the prompt opens; the background script finishes the job.
-	const extraOrigins = [...new Set([...s.extraOrigins, origin])];
-	s = { ...s, extraOrigins };
-	const granted = chrome.permissions.request({ origins: [`${origin}/*`] });
-	const saved = saveSettings({ extraOrigins });
-	if (await granted) {
-		await saved;
-		await syncSites();
-		if (tabId) await chrome.tabs.reload(tabId);
-	}
-}
-
-async function removeSite(origin: string) {
-	const extraOrigins = s.extraOrigins.filter((o) => o !== origin);
-	s = { ...s, extraOrigins };
-	await saveSettings({ extraOrigins });
-	render();
-	await chrome.permissions.remove({ origins: [`${origin}/*`] }).catch(() => false);
-	await syncSites();
-}
-
-function sitesSection(): El {
-	let current: string | null = null;
-	try {
-		const u = new URL(tabUrl ?? "");
-		if (u.protocol === "https:" && !u.hostname.endsWith(".instructure.com")) current = u.origin;
-	} catch {}
-	return section(
-		"Sites",
-		h("p", { class: "hint" }, "Works on every *.instructure.com Canvas. Schools with their own domain can be added here."),
-		...s.extraOrigins.map((o) => h("div", { class: "site" }, h("code", {}, o), h("button", { onclick: () => removeSite(o), title: "Remove" }, "remove"))),
-		current && !native && !s.extraOrigins.includes(current)
-			? h("p", {}, h("button", { class: "action primary", onclick: () => addSite(current!) }, `Enable on ${new URL(current).hostname}`))
-			: null,
-	);
-}
-
 // ---------- render ----------
 
 function renderNow() {
 	const main = document.getElementById("app")!;
 	const scroll = main.scrollTop;
 	renderMode();
-	main.replaceChildren(themeSection(), dashboardSection(), gradesSection(), filesSection(), canvasSection(), sitesSection());
+	main.replaceChildren(themeSection(), dashboardSection(), gradesSection(), filesSection(), canvasSection());
 	main.scrollTop = scroll;
 }
 
@@ -401,7 +358,6 @@ async function init() {
 		native = await ask<NativeState>({ kc: "native:get" }).catch(() => null);
 	}
 	render();
-	await syncSites().catch(() => {});
 }
 
 void init();

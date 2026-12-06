@@ -18,7 +18,7 @@ It leans on Canvas wherever it can. Card colors, check marks, custom tasks, and 
 - **PDFs.** File previews open in your browser's built-in viewer (search, select, zoom, print) instead of Canvadocs, and go dark with your theme.
 - **Canvas settings.** Recolor every course card from a palette, hide the color overlay, and flip Canvas's high contrast, dyslexia font, and underline links options from the popup.
 
-Works on every `*.instructure.com` Canvas. Schools on their own domain can be added from the popup.
+Works on every `*.instructure.com` Canvas.
 
 ## Install
 

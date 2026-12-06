@@ -1,20 +1,8 @@
-import { syncSites } from "./shared/sites";
-
 /**
- * Keeps other-school sites registered when the popup is not open to do it:
- * on browser start, and when access is granted or revoked (Firefox closes
- * the popup the moment it asks for permission).
+ * Lets the content script share its API cache across tabs through the
+ * extension's in-memory session storage (it can't reach it by default).
  */
-// Lets the content script share its API cache across tabs through the
-// extension's in-memory session storage (it can't reach it by default).
 void chrome.storage.session?.setAccessLevel?.({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" }).catch(() => {});
-
-const sync = () => void syncSites().catch((e) => console.warn("[kierans-canvas] sites", e));
-chrome.runtime.onStartup.addListener(sync);
-chrome.runtime.onInstalled.addListener(sync);
-chrome.permissions.onAdded.addListener(sync);
-chrome.permissions.onRemoved.addListener(sync);
-chrome.storage.onChanged.addListener((changes, area) => area === "sync" && "extraOrigins" in changes && sync());
 
 if (process.env.KC_DEV) {
 	// Dev builds only. Unpacked extensions read their files straight from disk,

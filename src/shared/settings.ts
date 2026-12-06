@@ -76,8 +76,6 @@ export const DEFAULTS = {
 	nativePdf: true,
 	darkPdf: true,
 
-	// sites besides *.instructure.com, e.g. "https://canvas.school.edu"
-	extraOrigins: [] as string[],
 };
 
 export type Settings = typeof DEFAULTS;
