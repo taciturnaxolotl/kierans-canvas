@@ -90,6 +90,51 @@ html[data-kc-theme] body :is(.Button--primary, .btn-primary, .nav-badge, .menu-i
 	border-color: var(--kc-link) !important;
 }
 
+/*
+ * Canvas's page header strip and list tables are white so they blend into
+ * its white page. On a themed page the strip should vanish into the page,
+ * and the tables become proper cards.
+ */
+html[data-kc-theme] body .header-bar {
+	background-color: transparent !important;
+	border-bottom: 1px solid var(--kc-border) !important;
+	padding-inline: 0 !important;
+}
+html[data-kc-theme] body table.ic-Table {
+	border-collapse: separate !important;
+	border-spacing: 0;
+	overflow: hidden;
+	border: 1px solid var(--kc-border) !important;
+	border-radius: 10px;
+	background-color: var(--kc-surface) !important;
+}
+html[data-kc-theme] body table.ic-Table :is(th, td) {
+	border-color: var(--kc-border) !important;
+	background-color: transparent !important;
+}
+html[data-kc-theme] body table.ic-Table thead th {
+	padding-block: 0.6rem !important;
+	background-color: var(--kc-elevated) !important;
+}
+/* Canvas nests sort buttons in the headers, with their own type sizes. */
+html[data-kc-theme] body table.ic-Table thead th,
+html[data-kc-theme] body table.ic-Table thead th :is(a, button, span) {
+	color: var(--kc-text-muted) !important;
+	font-size: 0.75rem !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+html[data-kc-theme] body table.ic-Table tbody tr {
+	background-color: transparent !important;
+}
+html[data-kc-theme] body table.ic-Table tbody tr:last-child > * {
+	border-bottom: 0 !important;
+}
+html[data-kc-theme] body table.ic-Table tbody tr:hover {
+	background-color: color-mix(in srgb, var(--kc-link) 6%, var(--kc-surface)) !important;
+}
+
 /* ---------- recolor roles ---------- */
 
 [data-kc-still] { transition: none !important; }
