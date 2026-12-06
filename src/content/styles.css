@@ -86,7 +86,7 @@ html[data-kc-theme] body [class*="__facade"] [data-kc] {
 	border-color: transparent !important;
 }
 /* Rows Canvas itself highlights on hover; not every list item (nav menus have their own). */
-html[data-kc-theme] :is(tbody tr, .ig-row, .ef-item-row, .ic-item-row):hover,
+html[data-kc-theme] :is(table.ic-Table tbody tr, .ig-row, .ef-item-row, .ic-item-row):not(.user_content *, .kc-preview *):hover,
 html[data-kc-theme] [data-kc~="bg-s"]:is(button, [role="button"], [role="menuitem"], [role="option"]):hover {
 	background-color: var(--kc-elevated) !important;
 }
