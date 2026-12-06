@@ -1,0 +1,849 @@
+/* ---------- palette -> Canvas's own brand variables ---------- */
+
+html[data-kc-theme] {
+	--ic-brand-primary: var(--kc-link) !important;
+	--ic-link-color: var(--kc-link) !important;
+	--ic-brand-font-color-dark: var(--kc-text) !important;
+	--ic-brand-button--primary-bgd: var(--kc-link) !important;
+	--ic-brand-button--primary-text: var(--kc-on-link) !important;
+	--ic-brand-button--secondary-bgd: var(--kc-elevated) !important;
+	--ic-brand-button--secondary-text: var(--kc-text) !important;
+	--ic-brand-global-nav-bgd: var(--kc-sidebar) !important;
+	--ic-brand-global-nav-ic-icon-svg-fill: var(--kc-sidebar-text) !important;
+	--ic-brand-global-nav-ic-icon-svg-fill--active: var(--kc-link) !important;
+	--ic-brand-global-nav-menu-item__text-color: var(--kc-sidebar-text) !important;
+	--ic-brand-global-nav-menu-item__text-color--active: var(--kc-link) !important;
+	--ic-brand-global-nav-avatar-border: var(--kc-sidebar-text) !important;
+	--ic-brand-global-nav-logo-bgd: var(--kc-sidebar) !important;
+}
+
+html[data-kc-theme="dark"] {
+	color-scheme: dark;
+}
+
+/* The page itself. Everything else is tagged by recolor.ts. */
+html[data-kc-theme],
+html[data-kc-theme] body,
+html[data-kc-theme] #application,
+html[data-kc-theme] #wrapper,
+html[data-kc-theme] #main,
+html[data-kc-theme] #not_right_side,
+html[data-kc-theme] #content-wrapper,
+html[data-kc-theme] #right-side-wrapper,
+html[data-kc-theme] #right-side,
+html[data-kc-theme] .ic-Layout-wrapper,
+html[data-kc-theme] .ic-Layout-contentMain,
+html[data-kc-theme] .ic-app-main-content,
+html[data-kc-theme] .ic-app-nav-toggle-and-crumbs,
+html[data-kc-theme] #dashboard_header_container,
+html[data-kc-theme] .ic-Dashboard-header__layout,
+html[data-kc-theme] #left-side,
+html[data-kc-theme] #section-tabs,
+html[data-kc-theme] .ic-app-course-menu,
+html[data-kc-theme] #tinymce {
+	background-color: var(--kc-background) !important;
+	color: var(--kc-text);
+}
+
+html[data-kc-theme] #header,
+html[data-kc-theme] .ic-app-header {
+	background-color: var(--kc-sidebar) !important;
+}
+
+html[data-kc-theme] .ic-app-header__menu-list-item--active > a {
+	background-color: var(--kc-elevated) !important;
+}
+
+/* Course nav: Canvas paints the active tab near-black. */
+html[data-kc-theme] #section-tabs .section a {
+	color: var(--kc-link) !important;
+}
+html[data-kc-theme] #section-tabs .section a.active {
+	color: var(--kc-text) !important;
+	border-left-color: var(--kc-text) !important;
+}
+
+/* Things recolor.ts cannot see: hover states and form controls. */
+html[data-kc-theme] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html[data-kc-theme] select,
+html[data-kc-theme] textarea {
+	background-color: var(--kc-elevated) !important;
+	color: var(--kc-text) !important;
+	border-color: var(--kc-border) !important;
+}
+html[data-kc-theme] :is(tr, li, .ig-row, .ef-item-row, .ic-item-row):hover,
+html[data-kc-theme] [data-kc~="bg-s"]:is(button, [role="button"], [role="menuitem"], [role="option"]):hover {
+	background-color: var(--kc-elevated) !important;
+}
+
+/* ---------- recolor roles ---------- */
+
+[data-kc-still] { transition: none !important; }
+html[data-kc-theme="dark"] * { text-shadow: none !important; }
+
+html[data-kc-theme] [data-kc~="bg-s"] { background-color: var(--kc-surface) !important; }
+html[data-kc-theme] [data-kc~="bg-e"] { background-color: var(--kc-elevated) !important; }
+html[data-kc-theme] [data-kc~="bg-b"] { background-color: var(--kc-border) !important; }
+html[data-kc-theme] [data-kc~="fg-t"] { color: var(--kc-text) !important; }
+html[data-kc-theme] [data-kc~="fg-m"] { color: var(--kc-text-muted) !important; }
+html[data-kc-theme] [data-kc~="fg-l"] { color: var(--kc-link) !important; }
+html[data-kc-theme] [data-kc~="bd"] { border-color: var(--kc-border) !important; }
+html[data-kc-theme="dark"] [data-kc~="ink"],
+html[data-kc-theme="dark"] [data-kc~="ink"] * { color: #16181c !important; }
+
+/*
+ * Logos are usually dark artwork on white. Inverting with a half-turn of hue
+ * keeps their colors but flips the lightness, and `lighten` then lets the
+ * sidebar show through where the white used to be.
+ */
+html[data-kc-theme="dark"] :is(.ic-app-header__logomark, .ic-sidebar-logo__image) {
+	filter: invert(1) hue-rotate(180deg);
+	mix-blend-mode: lighten;
+}
+html[data-kc-theme="dark"] .user_content img:not([src*="equation_images"]) {
+	opacity: 0.9;
+}
+html[data-kc-theme="dark"] img[src*="equation_images"],
+html[data-kc-theme="dark"] .MathJax_SVG svg {
+	filter: invert(0.9);
+}
+
+/* Truncation fades that Canvas paints white. */
+html[data-kc-theme] .recent_feedback .event-details::after,
+html[data-kc-theme] .events_list .event-details::after {
+	background-image: linear-gradient(to right, transparent, var(--kc-background)) !important;
+}
+
+/* ---------- fonts ---------- */
+
+html[data-kc-font] :is(body, h1, h2, h3, h4, h5, h6, p, a, span, div, li, td, th, label, input, button, select, textarea):not([class*="icon"]):not(code):not(pre):not(kbd) {
+	font-family: var(--kc-font), "Lato Extended", Lato, "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+}
+
+/* ---------- layout switches ---------- */
+
+html[data-kc-remove-logo] .ic-app-header__logomark-container,
+html[data-kc-remove-logo] .ic-sidebar-logo {
+	display: none !important;
+}
+
+html[data-kc-full-width] .ic-Layout-wrapper {
+	max-width: none !important;
+}
+
+html[data-kc-hide-feedback] .recent_feedback,
+html[data-kc-hide-feedback] .events_list.recent_feedback {
+	display: none !important;
+}
+
+html[data-kc-condensed-cards] .ic-DashboardCard__header_image,
+html[data-kc-condensed-cards] .ic-DashboardCard__header_hero {
+	height: 64px !important;
+}
+html[data-kc-condensed-cards] .ic-DashboardCard__header_content {
+	padding-block: 0.6rem !important;
+}
+html[data-kc-condensed-cards] .ic-DashboardCard__action-container {
+	padding-block: 0 0.25rem !important;
+}
+
+html[data-kc-gradient-cards] .ic-DashboardCard__header_hero {
+	background-image: linear-gradient(135deg, rgb(255 255 255 / 0.28), rgb(0 0 0 / 0.32)) !important;
+}
+
+/* ---------- icons ---------- */
+
+[data-kc-replaced] { display: none !important; }
+.kc-icon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; }
+.kc-icon-nav { width: 26px; height: 26px; margin: 0 auto; stroke-width: 1.6; }
+.kc-icon-card { width: 20px; height: 20px; }
+
+/* ---------- refined course cards ---------- */
+
+html[data-kc-nice-cards] .ic-DashboardCard {
+	border-radius: 10px !important;
+	overflow: hidden;
+	border: 1px solid var(--kc-border, rgb(0 0 0 / 0.08)) !important;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px rgb(0 0 0 / 0.06) !important;
+	transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+html[data-kc-nice-cards] .ic-DashboardCard:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 2px 4px rgb(0 0 0 / 0.06), 0 10px 26px rgb(0 0 0 / 0.1) !important;
+}
+/* Canvas pins the dashboard title while scrolling; let it scroll away with the page. */
+html[data-kc-nice-cards] #dashboard_header_container { position: static !important; }
+
+/*
+ * Canvas lays fixed 262px cards out inline with margins. A grid lets them
+ * flex instead, so as many fit across as the space allows (three at most
+ * laptop widths), with even 24px gutters.
+ */
+html[data-kc-nice-cards] .ic-DashboardCard__box__container {
+	display: grid !important;
+	grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+	gap: 24px;
+	margin: 0 !important;
+}
+html[data-kc-nice-cards] .ic-DashboardCard {
+	width: auto !important;
+	margin: 0 !important;
+	align-self: start;
+}
+
+/* The menu: a frosted chip that holds up on any course image. */
+html[data-kc-nice-cards] .ic-DashboardCard__header-button {
+	top: 0.6rem !important;
+	right: 0.6rem !important;
+	display: grid !important;
+	place-items: center;
+	width: 2rem !important;
+	height: 2rem !important;
+	padding: 0 !important;
+	border-radius: 8px !important;
+	background: rgb(0 0 0 / 0.32) !important;
+	backdrop-filter: blur(6px);
+	color: #fff !important;
+	opacity: 0.85;
+	transition: opacity 0.15s, background-color 0.15s;
+}
+html[data-kc-nice-cards] .ic-DashboardCard:hover .ic-DashboardCard__header-button { opacity: 1; }
+html[data-kc-nice-cards] .ic-DashboardCard__header-button:is(:hover, [aria-expanded="true"]) { background: rgb(0 0 0 / 0.5) !important; }
+/* Canvas rings it on any focus; keep the ring for keyboard users only. */
+html[data-kc-nice-cards] .ic-DashboardCard__header-button:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
+html[data-kc-nice-cards] .ic-DashboardCard__header-button:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; box-shadow: none !important; }
+html[data-kc-nice-cards] .ic-DashboardCard__header-button-bg { display: none !important; }
+.kc-icon-more { width: 18px; height: 18px; stroke-width: 2.25; }
+
+html[data-kc-nice-cards] .ic-DashboardCard__header_content {
+	padding: 0.85rem 1rem 0.35rem !important;
+}
+html[data-kc-nice-cards] .ic-DashboardCard__header-title {
+	font-size: 1rem !important;
+	font-weight: 700 !important;
+	line-height: 1.3 !important;
+}
+html[data-kc-nice-cards] .ic-DashboardCard__header-subtitle {
+	margin-top: 0.15rem;
+	font-size: 0.8125rem !important;
+	font-weight: 600 !important;
+	opacity: 0.75;
+}
+html[data-kc-nice-cards] .ic-DashboardCard__header-term {
+	font-size: 0.75rem !important;
+	opacity: 0.6;
+}
+/* Actions: an even row of quiet buttons with a hover chip, not scattered glyphs. */
+html[data-kc-nice-cards] .ic-DashboardCard__action-container {
+	display: flex !important;
+	gap: 0.25rem;
+	padding: 0.2rem 0.6rem 0.5rem !important;
+}
+html[data-kc-nice-cards] .ic-DashboardCard__action {
+	flex: 0 0 auto;
+	display: grid;
+	place-items: center;
+	width: 2.25rem !important;
+	height: 2.25rem !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border-radius: 9px;
+	color: inherit !important;
+	opacity: 0.7;
+	transition: background-color 0.15s, opacity 0.15s, color 0.15s;
+}
+html[data-kc-nice-cards] .ic-DashboardCard__action:hover {
+	opacity: 1;
+	color: var(--kc-card, currentColor) !important;
+	background: color-mix(in srgb, var(--kc-card, currentColor) 12%, transparent);
+}
+html[data-kc-nice-cards] .ic-DashboardCard__action-layout { display: grid; place-items: center; }
+html[data-kc-nice-cards] .kc-tasks { padding-top: 0.15rem; border-top: 1px solid var(--kc-border, rgb(0 0 0 / 0.07)); margin-top: 0.15rem; }
+html[data-kc-nice-cards] .kc-tasks h3 { margin-top: 0.55rem; font-size: 0.75rem; letter-spacing: 0.02em; text-transform: uppercase; opacity: 0.8; }
+
+/* ---------- cards: grades + tasks ---------- */
+
+/*
+ * Canvas hangs the unread badge off a 36px box around an 18px icon, so it
+ * floats up over the term name. Pin it to the icon's corner instead.
+ */
+.ic-DashboardCard__action-layout .ic-DashboardCard__action-badge {
+	top: 3px !important;
+	left: 11px !important;
+	right: auto !important;
+}
+
+.ic-DashboardCard { position: relative; }
+
+.kc-grade {
+	position: absolute;
+	top: 0.6rem;
+	left: 0.6rem;
+	z-index: 2;
+	padding: 0.15rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.8rem;
+	font-weight: 700;
+	line-height: 1.5;
+	letter-spacing: 0.01em;
+	color: #fff;
+	background: rgb(0 0 0 / 0.55);
+	backdrop-filter: blur(6px);
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+	transition: opacity 0.15s;
+}
+.kc-grade small { font-weight: 500; opacity: 0.8; margin-left: 0.3em; }
+html[data-kc-card-grades-hover] .kc-grade { opacity: 0; }
+/* Keyboard focus reveals it too; a mouse click that leaves focus behind should not. */
+html[data-kc-card-grades-hover] .ic-DashboardCard:is(:hover, :has(:focus-visible)) .kc-grade { opacity: 1; }
+
+.kc-tasks {
+	padding: 0.25rem 1rem 1rem;
+	font-size: 0.875rem;
+	line-height: 1.3;
+}
+.kc-tasks h3 {
+	margin: 0 0 0.35rem;
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.5;
+}
+.kc-tasks-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.kc-tasks-list li {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.4rem 0;
+}
+.kc-tasks-list a {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: inherit !important;
+	text-decoration: none;
+}
+.kc-tasks-list a:hover { text-decoration: underline; }
+/* Same for card rows: the whole row opens the item. */
+.kc-tasks-list li { position: relative; border-radius: 6px; }
+.kc-tasks-list a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.kc-tasks-list li:hover { background: color-mix(in srgb, var(--kc-course, currentColor) 8%, transparent); }
+.kc-tasks-list .kc-check { position: relative; z-index: 2; }
+.kc-tasks-list time {
+	flex: none;
+	font-size: 0.8125rem;
+	opacity: 0.6;
+	font-variant-numeric: tabular-nums;
+}
+.kc-check {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	padding: 0;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+	background: none;
+	color: inherit;
+	opacity: 0.55;
+	cursor: pointer;
+	transition: opacity 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.kc-check svg { width: 0.7rem; height: 0.7rem; color: #fff; opacity: 0; transition: opacity 0.15s; }
+.kc-check:hover { opacity: 1; border-color: var(--kc-course, currentColor); }
+.kc-check:hover svg { opacity: 0.35; color: var(--kc-course, currentColor); }
+.kc-check[aria-checked="true"] {
+	opacity: 1;
+	border-color: var(--kc-course, currentColor);
+	background-color: var(--kc-course, currentColor);
+}
+.kc-check[aria-checked="true"] svg { opacity: 1; color: #fff; animation: kc-pop 220ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes kc-pop { from { transform: scale(0.4); } }
+.kc-tasks-list li { max-height: 3rem; overflow: hidden; }
+.kc-tasks-list li.kc-leaving { animation: kc-row-out 260ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold) forwards; }
+@keyframes kc-row-out { to { max-height: 0; padding-block: 0; opacity: 0; } }
+.kc-done a { text-decoration: line-through !important; opacity: 0.5; }
+.kc-done time { opacity: 0.35; }
+.kc-late time { color: #e0475b; opacity: 1; }
+.kc-tasks-empty { margin: 0; opacity: 0.6; }
+
+/* ---------- to do sidebar ----------
+ * Our planner-backed list stands in for Canvas's. Palette vars when themed,
+ * Canvas's own neutrals when not.
+ */
+
+#right-side:has(> #kc-todo) .Sidebar__TodoListContainer {
+	display: none !important;
+}
+
+.kc-todo {
+	--kc-t-surface: var(--kc-surface, #fff);
+	--kc-t-raised: var(--kc-elevated, #f2f4f5);
+	--kc-t-border: var(--kc-border, #d7dade);
+	--kc-t-text: var(--kc-text, #273540);
+	--kc-t-muted: var(--kc-text-muted, #6b7780);
+	--kc-t-accent: var(--kc-link, var(--ic-link-color, #0374b5));
+	margin-bottom: 1.5rem;
+	color: var(--kc-t-text);
+	font-size: 0.875rem;
+}
+
+.kc-todo-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding-bottom: 0.5rem;
+	margin-bottom: 0.6rem;
+	border-bottom: 1px solid var(--kc-t-border);
+}
+.kc-todo-head h2 {
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	font-size: 1.125rem !important;
+	font-weight: 700 !important;
+	color: inherit !important;
+}
+.kc-todo-range {
+	width: auto !important;
+	height: auto !important;
+	margin: 0 !important;
+	padding: 0.2rem 0.4rem !important;
+	border: 1px solid var(--kc-t-border) !important;
+	border-radius: 8px !important;
+	background: var(--kc-t-surface) !important;
+	color: inherit !important;
+	font: inherit !important;
+	font-size: 0.8125rem !important;
+}
+
+.kc-todo-tabs {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	gap: 2px;
+	padding: 3px;
+	margin-bottom: 0.75rem;
+	border-radius: 11px;
+	background: var(--kc-t-raised);
+}
+.kc-todo-tabs button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	padding: 0.35rem 0;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--kc-t-muted);
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.kc-todo-tabs button[aria-selected="true"] {
+	background: var(--kc-t-surface);
+	color: var(--kc-t-text);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.kc-todo-count {
+	min-width: 1.1rem;
+	padding: 0 0.3rem;
+	border-radius: 999px;
+	background: var(--kc-t-accent);
+	color: var(--kc-on-link, #fff);
+	font-size: 0.6875rem;
+	line-height: 1.1rem;
+}
+
+.kc-todo-body { display: grid; }
+.kc-todo-empty { margin: 0.5rem 0; color: var(--kc-t-muted); text-align: center; }
+
+/*
+ * Leaving gracefully: a slot is a one-row grid around its content. Animating
+ * the row from 1fr to 0fr collapses it to nothing with no height measuring,
+ * so everything below glides up instead of jumping. Spacing lives inside the
+ * slot (as the card's margin) so it collapses too.
+ */
+:root { --kc-hold: 1000ms; }
+.kc-group, .kc-item-slot { display: grid; grid-template-rows: 1fr; }
+.kc-collapse { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
+.kc-leaving { animation: kc-collapse 280ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold) forwards; }
+@keyframes kc-collapse { to { grid-template-rows: 0fr; opacity: 0; } }
+
+.kc-group-head {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	margin: 0.35rem 0 0.4rem;
+	padding: 0 0.15rem;
+	border: 0;
+	background: none;
+	color: var(--kc-t-text);
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+.kc-group-head::after {
+	content: "";
+	width: 0.4rem;
+	height: 0.4rem;
+	margin: 0 0.25rem 0 auto;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: translateY(-2px) rotate(45deg);
+	opacity: 0.7;
+	transition: transform 0.15s;
+}
+.kc-group-head[aria-expanded="false"]::after { transform: rotate(-45deg); }
+.kc-group-items { display: grid; padding-bottom: 0.25rem; }
+.kc-item-slot .kc-item { margin-bottom: 0.4rem; }
+
+/* The card: a course-colored spine, then the item. */
+.kc-item {
+	--kc-c: var(--kc-t-accent);
+	--kc-c-ink: var(--kc-c);
+	position: relative;
+	display: grid;
+	gap: 0.15rem;
+	padding: 0.4rem 0.45rem 0.5rem 0.9rem;
+	border: 1.5px solid var(--kc-t-border);
+	border-radius: 12px;
+	background: var(--kc-t-surface);
+	overflow: hidden;
+	transition: border-color 0.15s, transform 0.15s;
+}
+.kc-item::before {
+	content: "";
+	position: absolute;
+	inset: -1.5px auto -1.5px -1.5px;
+	width: 0.45rem;
+	background: var(--kc-c);
+}
+.kc-item:hover { border-color: color-mix(in srgb, var(--kc-c) 55%, var(--kc-t-border)); }
+html[data-kc-theme="dark"] .kc-item { --kc-c-ink: color-mix(in oklab, var(--kc-c) 55%, white); }
+
+.kc-item-top { display: flex; align-items: center; gap: 0.4rem; min-height: 1.1rem; }
+.kc-item-course {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--kc-c-ink);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+.kc-item .kc-check { color: var(--kc-c-ink); --kc-course: var(--kc-c); }
+.kc-item-title {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--kc-t-text) !important;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	line-height: 1.35;
+	text-decoration: none !important;
+}
+/* The title's link covers the whole card; the check circle sits above it. */
+a.kc-item-title::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.kc-item:has(a.kc-item-title) { cursor: pointer; }
+.kc-item:has(a.kc-item-title):hover { background: color-mix(in srgb, var(--kc-c) 6%, var(--kc-t-surface)); }
+.kc-item:has(a.kc-item-title:focus-visible) { outline: 2px solid var(--kc-c); outline-offset: 2px; }
+a.kc-item-title:focus-visible { outline: none; }
+.kc-item .kc-check { position: relative; z-index: 2; }
+.kc-item-meta {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	color: var(--kc-t-muted);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+.kc-due { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-due b { color: var(--kc-t-text); font-weight: 700; }
+.kc-due-late {
+	padding: 0 0.4rem;
+	border-radius: 6px;
+	background: #d63c4f;
+	color: #fff;
+}
+.kc-due-late b { color: inherit; }
+.kc-item-done { opacity: 0.6; }
+
+.kc-item-done .kc-item-title { text-decoration: line-through !important; }
+
+/* Pressable buttons: they lift a touch on hover and sink on press. */
+.kc-todo-add, .kc-btn {
+	padding: 0.5rem 0.9rem;
+	border: 1px solid var(--kc-t-border);
+	border-radius: 11px;
+	background: var(--kc-t-raised);
+	color: var(--kc-t-text);
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	box-shadow: 0 2px 0 var(--kc-t-border);
+	transition: transform 0.08s, box-shadow 0.08s, background-color 0.15s, border-color 0.15s, filter 0.15s;
+}
+.kc-todo-add:hover, .kc-btn:hover {
+	background: color-mix(in srgb, var(--kc-t-text) 7%, var(--kc-t-raised));
+	border-color: color-mix(in srgb, var(--kc-t-text) 18%, var(--kc-t-border));
+	transform: translateY(-1px);
+	box-shadow: 0 3px 0 var(--kc-t-border);
+}
+.kc-todo-add:active, .kc-btn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--kc-t-border); }
+.kc-todo-add:focus-visible, .kc-btn:focus-visible { outline: 2px solid var(--kc-t-accent); outline-offset: 2px; }
+.kc-todo-add { width: 100%; margin-top: 0.75rem; }
+.kc-btn-primary {
+	background: var(--kc-t-accent);
+	border-color: var(--kc-t-accent);
+	color: var(--kc-on-link, #fff);
+	box-shadow: 0 2px 0 color-mix(in srgb, var(--kc-t-accent) 60%, black);
+}
+.kc-btn-primary:hover {
+	background: var(--kc-t-accent);
+	border-color: var(--kc-t-accent);
+	filter: brightness(1.08);
+	box-shadow: 0 3px 0 color-mix(in srgb, var(--kc-t-accent) 60%, black);
+}
+.kc-todo-tabs button:not([aria-selected="true"]):hover { color: var(--kc-t-text); background: color-mix(in srgb, var(--kc-t-surface) 55%, transparent); }
+.kc-todo-tabs button { transition: background-color 0.15s, color 0.15s; }
+.kc-group-head:hover { color: var(--kc-t-muted); }
+.kc-todo-range:hover { border-color: color-mix(in srgb, var(--kc-t-text) 25%, var(--kc-t-border)) !important; }
+
+/* ---------- task dialog ---------- */
+
+.kc-todo-dialog {
+	width: min(26rem, calc(100vw - 2rem));
+	padding: 0;
+	border: 1px solid var(--kc-t-border);
+	border-radius: 14px;
+	background: var(--kc-t-surface);
+	color: var(--kc-t-text);
+	box-shadow: 0 24px 64px rgb(0 0 0 / 0.28), 0 4px 12px rgb(0 0 0 / 0.1);
+}
+.kc-todo-dialog[open] { animation: kc-dialog-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.kc-todo-dialog::backdrop { background: rgb(10 12 18 / 0.45); backdrop-filter: blur(2px); animation: kc-fade-in 160ms ease-out; }
+@keyframes kc-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes kc-fade-in { from { opacity: 0; } }
+.kc-todo-form { display: grid; gap: 0.65rem; padding: 1.25rem; }
+.kc-todo-form h2 { margin: 0 0 0.15rem !important; font-size: 1.2rem !important; font-weight: 700 !important; color: inherit !important; border: 0 !important; }
+.kc-todo-form input, .kc-todo-form select {
+	width: 100% !important;
+	min-width: 0;
+	height: auto !important;
+	margin: 0 !important;
+	padding: 0.5rem 0.65rem !important;
+	border: 1px solid var(--kc-t-border) !important;
+	border-radius: 9px !important;
+	background: var(--kc-t-raised) !important;
+	color: var(--kc-t-text) !important;
+	font: inherit !important;
+	box-sizing: border-box;
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+.kc-todo-form input:hover, .kc-todo-form select:hover { border-color: color-mix(in srgb, var(--kc-t-text) 25%, var(--kc-t-border)) !important; }
+.kc-todo-form input:focus, .kc-todo-form select:focus { outline: none; border-color: var(--kc-t-accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--kc-t-accent) 22%, transparent); }
+.kc-todo-form input[type="text"] { font-size: 1rem !important; font-weight: 600 !important; }
+.kc-todo-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.kc-todo-form-actions { margin-top: 0.35rem; }
+.kc-todo-form select[hidden] { display: none; }
+.kc-todo-form select:disabled { opacity: 0.6; }
+.kc-todo-error:empty { display: none; }
+.kc-todo-error { margin: 0; color: #d63c4f; font-size: 0.8rem; }
+
+/* ---------- grades page gpa ---------- */
+
+.kc-gpa {
+	--kc-g-border: var(--kc-border, #d7dade);
+	--kc-g-muted: var(--kc-text-muted, #6b7780);
+	--kc-g-accent: var(--kc-link, var(--ic-brand-primary, #0374b5));
+	--kc-g-raised: var(--kc-elevated, #f5f6f7);
+	max-width: 52rem;
+	margin: 1.5rem 0;
+}
+.kc-gpa-input {
+	width: 3.6rem !important;
+	height: auto !important;
+	margin: 0 !important;
+	padding: 0.15rem 0.35rem !important;
+	border: 1px solid var(--kc-g-border, #c7cdd1) !important;
+	border-radius: 6px !important;
+	font: inherit !important;
+	font-variant-numeric: tabular-nums !important;
+	text-align: center;
+}
+select.kc-letter { width: 6.2rem !important; text-align: left; }
+select.kc-source { width: 100% !important; max-width: 11rem; text-align: left; }
+.kc-term td.kc-num small.kc-src { display: block; margin-top: 0.15rem; }
+
+.kc-scale-body { display: grid; justify-items: start; gap: 0.75rem; padding: 0.25rem 0.9rem 0.9rem; }
+.kc-term .kc-scale-body table { width: auto !important; table-layout: auto; }
+.kc-term .kc-scale-body :is(th, td) { width: auto !important; white-space: nowrap; padding: 0.25rem 1.25rem 0.25rem 0; border: 0; }
+.kc-scale-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.kc-chip {
+	justify-self: start;
+	padding: 0.3rem 0.7rem;
+	border: 1px solid var(--kc-g-border);
+	border-radius: 999px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 0.8125rem;
+	cursor: pointer;
+}
+.kc-chip:hover { border-color: var(--kc-g-accent); }
+.kc-chip[aria-pressed="true"] { border-color: var(--kc-g-accent); background: color-mix(in srgb, var(--kc-g-accent) 14%, transparent); font-weight: 700; }
+
+.kc-gpa-cell { white-space: nowrap; padding-inline: 0.75rem; font-variant-numeric: tabular-nums; }
+.kc-gpa-cell small { margin-left: 0.6rem; opacity: 0.6; }
+
+.kc-gpa-stats { display: flex; flex-wrap: wrap; gap: 2.5rem; margin-bottom: 1rem; }
+.kc-gpa-stats strong { display: block; font-size: 2.1rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kc-gpa-stats span { color: var(--kc-g-muted); font-size: 0.8rem; }
+
+.kc-gpa-chart { display: block; width: 100%; height: auto; margin: 0.25rem 0 1.25rem; overflow: visible; }
+.kc-gpa-chart .kc-grid { stroke: var(--kc-g-border); stroke-width: 1; }
+.kc-gpa-chart .kc-axis { fill: var(--kc-g-muted); font-size: 11px; }
+.kc-gpa-chart .kc-bar { fill: color-mix(in srgb, var(--kc-g-accent) 30%, transparent); stroke: var(--kc-g-accent); stroke-width: 1.5; }
+.kc-gpa-chart .kc-bar-label { fill: currentColor; font-size: 12px; font-weight: 700; }
+.kc-gpa-chart .kc-cum { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: 0.8; }
+.kc-gpa-chart .kc-cum-dot { fill: currentColor; }
+
+.kc-terms { display: grid; gap: 0.5rem; }
+.kc-term { border: 1px solid var(--kc-g-border); border-radius: 10px; overflow: hidden; }
+.kc-term summary {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 1rem;
+	padding: 0.65rem 0.9rem;
+	cursor: pointer;
+	list-style: none;
+}
+.kc-term summary::-webkit-details-marker { display: none; }
+.kc-term summary::before {
+	content: "";
+	align-self: center;
+	width: 0.4rem;
+	height: 0.4rem;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(-45deg);
+	opacity: 0.6;
+	transition: transform 0.15s;
+}
+.kc-term[open] summary::before { transform: rotate(45deg); }
+.kc-term-name { flex: 1; font-weight: 700; }
+.kc-term-stats { color: var(--kc-g-muted); font-variant-numeric: tabular-nums; }
+.kc-term-stats b { color: var(--kc-text, inherit); font-size: 1.05rem; }
+.kc-term table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.875rem; }
+.kc-term th:nth-child(2) { width: 11.5rem; }
+.kc-term th:nth-child(3) { width: 8rem; }
+.kc-term th:nth-child(4) { width: 9.5rem; }
+.kc-term th { padding: 0.4rem 0.9rem; border-top: 1px solid var(--kc-g-border); color: var(--kc-g-muted); font-size: 0.75rem; font-weight: 600; text-align: left; }
+.kc-term td { padding: 0.45rem 0.9rem; border-top: 1px solid var(--kc-g-border); vertical-align: middle; }
+.kc-term td small { display: block; color: var(--kc-g-muted); font-size: 0.75rem; }
+.kc-term td a { font-weight: 700; }
+.kc-term .kc-num { font-variant-numeric: tabular-nums; }
+.kc-term .kc-uncounted td:first-child > :not(.kc-missing), .kc-term .kc-uncounted td.kc-num { opacity: 0.5; }
+.kc-term td small.kc-missing { color: #b7791f; }
+
+.kc-credit { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.kc-src { font-size: 0.6875rem; color: var(--kc-g-muted); }
+.kc-src-guess { color: #b7791f; }
+button.kc-src-you { padding: 0; border: 0; background: none; color: var(--kc-g-accent); font: inherit; font-size: 0.6875rem; cursor: pointer; }
+
+.kc-gpa-prior { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1rem 0 0.5rem; font-size: 0.8rem; color: var(--kc-g-muted); }
+.kc-gpa-prior > span { flex-basis: 100%; }
+.kc-gpa-prior label { display: flex; align-items: center; gap: 0.4rem; }
+.kc-gpa-prior input { width: 4.5rem !important; }
+.kc-gpa-note { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--kc-g-muted); }
+
+/* ---------- pdfs ---------- */
+
+.kc-pdf-frame {
+	width: 100%;
+	height: max(80vh, 600px);
+	border: 0;
+	display: block;
+}
+#doc_preview:has(.kc-pdf-frame) {
+	height: max(80vh, 600px) !important;
+}
+.kc-pdf-bar {
+	display: flex;
+	gap: 0.75rem;
+	align-items: center;
+	margin: 0.5rem 0;
+	font-size: 0.875rem;
+}
+html[data-kc-theme="dark"][data-kc-dark-pdf] :is(.kc-pdf-frame, #doc_preview iframe, iframe[src*="canvadoc"]) {
+	filter: invert(0.88) hue-rotate(180deg);
+}
+
+/* ---------- to do: edit + preview ---------- */
+
+.kc-item-edit {
+	position: relative;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	width: 1.4rem;
+	height: 1.4rem;
+	margin: -0.15rem 0;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--kc-t-muted);
+	opacity: 0;
+	cursor: pointer;
+	transition: opacity 0.12s, background-color 0.12s, color 0.12s;
+}
+.kc-item-edit .kc-icon { width: 0.85rem; height: 0.85rem; stroke-width: 2; }
+.kc-item:hover .kc-item-edit, .kc-item-edit:focus-visible { opacity: 1; }
+.kc-item-edit:hover { color: var(--kc-c-ink); background: color-mix(in srgb, var(--kc-c) 14%, transparent); }
+
+.kc-preview {
+	box-sizing: border-box;
+	position: fixed;
+	z-index: 10000;
+	max-height: min(60vh, 420px);
+	overflow: auto;
+	padding: 0.9rem 1.1rem 1rem;
+	border: 1px solid var(--kc-border, rgb(0 0 0 / 0.1));
+	border-top: 3px solid var(--kc-c, var(--kc-link, #0374b5));
+	border-radius: 12px;
+	background: var(--kc-surface, #fff);
+	color: var(--kc-text, #273540);
+	box-shadow: 0 12px 36px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
+	font-size: 0.875rem;
+	line-height: 1.5;
+	animation: kc-preview-in 140ms ease-out;
+}
+@keyframes kc-preview-in { from { opacity: 0; transform: translateY(4px); } }
+.kc-preview h3 { margin: 0 0 0.5rem; font-size: 1.05rem; font-weight: 700; line-height: 1.3; }
+.kc-preview-body > :first-child { margin-top: 0; }
+.kc-preview-body > :last-child { margin-bottom: 0; }
+.kc-preview-body img { max-width: 100%; height: auto; }
+.kc-preview-body :is(h1, h2, h3, h4, h5) { margin: 0.6rem 0 0.25rem; font-size: 0.9rem; font-weight: 700; line-height: 1.3; }
+.kc-preview-body :is(td, th) { padding: 0.25rem 0.4rem; border: 1px solid var(--kc-border, rgb(0 0 0 / 0.12)) !important; vertical-align: top; }
+.kc-preview-body table { border-collapse: collapse; border: 0 !important; margin-bottom: 0.5rem; }
+.kc-preview-body table { max-width: 100%; font-size: inherit; }
+.kc-preview-body :is(p, ul, ol) { margin: 0 0 0.5rem; }
+.kc-preview-empty { margin: 0; color: var(--kc-text-muted, #6b7780); }

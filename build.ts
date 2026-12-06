@@ -1,0 +1,99 @@
+/**
+ * Builds the extension into dist/<browser>/. One source tree, two manifests:
+ * Chrome wants a service worker key, Firefox wants a gecko id.
+ *
+ *   bun run build            chrome + firefox
+ *   bun run build --watch    rebuild on change
+ *   bun run build --zip      also write store-ready zips
+ *   bun run build --dev      chrome only, with live reload and a settings hook for testing
+ */
+import { $ } from "bun";
+import { cp, mkdir, rm, watch } from "node:fs/promises";
+import pkg from "./package.json";
+
+const ALL = ["chrome", "firefox"] as const;
+type Browser = (typeof ALL)[number];
+const DEV = process.argv.includes("--dev");
+const BROWSERS: readonly Browser[] = DEV ? ["chrome"] : ALL;
+
+const CANVAS = "https://*.instructure.com/*";
+
+function manifest(browser: Browser) {
+	return {
+		manifest_version: 3,
+		name: "kierans canvas",
+		short_name: "kierans canvas",
+		description: "Themes, grades, GPA, and a better PDF viewer for Canvas. Free and open source, no paywall.",
+		version: pkg.version,
+		icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
+		action: { default_popup: "popup.html", default_icon: { 16: "icons/16.png", 32: "icons/32.png" } },
+		permissions: ["storage", "scripting", "activeTab"],
+		host_permissions: [CANVAS],
+		optional_host_permissions: ["https://*/*"],
+		content_scripts: [
+			{
+				matches: [CANVAS],
+				exclude_matches: ["https://canvadocs.instructure.com/*", "https://*.canvadocs.instructure.com/*", "https://www.instructure.com/*"],
+				js: ["content.js"],
+				run_at: "document_start",
+				all_frames: true,
+			},
+		],
+		...(DEV && { background: { service_worker: "dev-reload.js" } }),
+		...(browser === "firefox" && {
+			browser_specific_settings: {
+				gecko: { id: "kierans-canvas@dunkirk.sh", strict_min_version: "142.0", data_collection_permissions: { required: ["none"] } },
+			},
+		}),
+	};
+}
+
+async function build(browser: Browser) {
+	const out = `dist/${browser}`;
+	await rm(out, { recursive: true, force: true });
+	await mkdir(out, { recursive: true });
+	const res = await Bun.build({
+		entrypoints: ["src/content/index.ts", "src/popup/popup.ts", ...(DEV ? ["src/dev-reload.ts"] : [])],
+		outdir: out,
+		naming: "[name].[ext]",
+		target: "browser",
+		format: "iife",
+		minify: false,
+		sourcemap: "none",
+		define: { "process.env.KC_DEV": JSON.stringify(DEV ? "1" : "") },
+	});
+	if (!res.success) {
+		for (const log of res.logs) console.error(log);
+		throw new Error("build failed");
+	}
+	// Bun names the content entry after its file.
+	await $`mv ${out}/index.js ${out}/content.js`.quiet();
+	await cp("src/popup/popup.html", `${out}/popup.html`);
+	await cp("src/popup/popup.css", `${out}/popup.css`);
+	await cp("src/popup/fonts", `${out}/fonts`, { recursive: true });
+	await cp("icons", `${out}/icons`, { recursive: true });
+	await Bun.write(`${out}/manifest.json`, JSON.stringify(manifest(browser), null, "\t"));
+	if (DEV) await Bun.write(`${out}/build-id.txt`, String(Date.now()));
+}
+
+async function buildAll() {
+	const t = performance.now();
+	await Promise.all(BROWSERS.map(build));
+	console.log(`built ${BROWSERS.join(" + ")} in ${Math.round(performance.now() - t)}ms`);
+}
+
+await buildAll();
+
+if (process.argv.includes("--zip")) {
+	for (const b of BROWSERS) await $`cd dist/${b} && zip -qr ../kierans-canvas-${b}-${pkg.version}.zip .`;
+	console.log("zipped into dist/");
+}
+
+if (process.argv.includes("--watch")) {
+	console.log("watching src/ …");
+	let timer: Timer | undefined;
+	for await (const _ of watch("src", { recursive: true })) {
+		clearTimeout(timer);
+		timer = setTimeout(() => buildAll().catch((e) => console.error(e)), 80);
+	}
+}

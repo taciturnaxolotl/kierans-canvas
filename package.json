@@ -1,0 +1,21 @@
+{
+  "name": "kierans-canvas",
+  "version": "0.1.0",
+  "description": "making canvas nicer to use",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "bun build.ts",
+    "dev": "bun build.ts --dev --watch",
+    "zip": "bun build.ts --zip",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/chrome": "^0.3.9",
+    "lucide-static": "^1.88.0",
+    "typescript": "^7.0.2"
+  }
+}
