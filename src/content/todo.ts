@@ -1,6 +1,6 @@
 import { saveSettings, type Settings } from "../shared/settings";
 import { dueGroup, formatDueLong } from "../shared/time";
-import { activeCourses, cached, courseColors, courseIdFrom, getAll, type Course } from "./canvas";
+import { allCourses, cached, courseColors, courseIdFrom, getAll, type Course } from "./canvas";
 import { h, keepFocus, onMutate, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
 import { icon } from "./icons";
@@ -223,7 +223,7 @@ export function betterTodo(get: () => Settings): Feature {
 	const load = () => {
 		if (loading) return;
 		loading = true;
-		Promise.all([loadPlanner(), activeCourses().catch(() => [] as Course[]), courseColors().catch(() => ({}))]).then(([, cs, cols]) => {
+		Promise.all([loadPlanner(), allCourses().catch(() => [] as Course[]), courseColors().catch(() => ({}))]).then(([, cs, cols]) => {
 			courses = new Map(cs.map((c) => [String(c.id), c]));
 			colors = cols;
 			loaded = true;

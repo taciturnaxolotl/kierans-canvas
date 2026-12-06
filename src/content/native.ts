@@ -1,4 +1,4 @@
-import { get, getAll, send } from "./canvas";
+import { dropCached, get, getAll, send } from "./canvas";
 
 /**
  * Canvas already has accessibility and dashboard preferences; the popup flips
@@ -100,7 +100,7 @@ async function cardColors(colors: string[]) {
 		for (const asset of done) if (before[asset]) await putColor(asset, before[asset]).catch(() => {});
 		throw e;
 	} finally {
-		sessionStorage.removeItem("kc:cache:colors");
+		void dropCached("colors");
 	}
 }
 
@@ -109,7 +109,7 @@ async function restoreColors() {
 	if (!backup) return;
 	for (const [asset, hex] of Object.entries(backup.colors)) await putColor(asset, hex);
 	await chrome.storage.local.remove(backupKey());
-	sessionStorage.removeItem("kc:cache:colors");
+	void dropCached("colors");
 }
 
 /** Canvas renders these preferences server-side, so a reload shows the change. */

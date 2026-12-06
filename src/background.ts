@@ -5,6 +5,10 @@ import { syncSites } from "./shared/sites";
  * on browser start, and when access is granted or revoked (Firefox closes
  * the popup the moment it asks for permission).
  */
+// Lets the content script share its API cache across tabs through the
+// extension's in-memory session storage (it can't reach it by default).
+void chrome.storage.session?.setAccessLevel?.({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" }).catch(() => {});
+
 const sync = () => void syncSites().catch((e) => console.warn("[kierans-canvas] sites", e));
 chrome.runtime.onStartup.addListener(sync);
 chrome.runtime.onInstalled.addListener(sync);

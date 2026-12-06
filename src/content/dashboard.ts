@@ -2,7 +2,7 @@ import type { Settings } from "../shared/settings";
 import { formatDue } from "../shared/time";
 import { gradeFor } from "../shared/gpa";
 import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canvas";
-import { readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts } from "./grading";
+import { isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts } from "./grading";
 import { h, keepFocus, onMutate, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
 import { courseOf, dueOf, isDone, loadPlanner, planner, TASK_TYPES, type PlannerItem } from "./planner";
@@ -62,7 +62,7 @@ export function dashboard(get: () => Settings): Feature {
 		if (!s.cardGrades) return;
 		// Cutoffs and hidden totals need more reading; paint again once known.
 		// Current courses, not the cards on screen: React may not have drawn them yet.
-		const onCards = cs.filter((c) => !isPast(c));
+		const onCards = cs.filter((c) => !isPast(c) && isRealTerm(c));
 		await Promise.all([
 			syllabusFacts(onCards).then((f) => (facts.syllabus = f)),
 			...onCards.filter((c) => !gpaGrade(c)).map((c) => scoredAssignments(c.id).then((a) => facts.scored.set(String(c.id), a))),

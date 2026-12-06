@@ -1,4 +1,4 @@
-import { cached, getAll, send } from "./canvas";
+import { cached, dropCached, getAll, send } from "./canvas";
 
 /**
  * One copy of the user's Canvas planner, shared by the card task lists and
@@ -72,7 +72,7 @@ function serially(i: PlannerItem, write: () => Promise<unknown>): Promise<unknow
 }
 
 function invalidate() {
-	for (const k of Object.keys(sessionStorage)) if (k.startsWith("kc:cache:planner")) sessionStorage.removeItem(k);
+	void dropCached("planner");
 }
 
 /** Keeps Canvas's own unread badge on the course card in step with what we marked. */

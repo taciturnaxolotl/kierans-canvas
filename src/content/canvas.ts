@@ -47,39 +47,86 @@ export async function send(method: "PUT" | "POST" | "DELETE", path: string, body
 	return res.status === 204 ? null : res.json();
 }
 
-function store(k: string, value: unknown) {
+/**
+ * Where API answers are cached. The extension's own session storage is
+ * shared by every Canvas tab (a new tab starts warm), private to the
+ * extension, kept in memory, and cleared when the browser closes. Where a
+ * browser does not let content scripts use it, each tab's sessionStorage
+ * stands in.
+ */
+type Entry<T> = { at: number; value: T };
+const sessionArea: chrome.storage.StorageArea | undefined = globalThis.chrome?.storage?.session;
+const scope = `kc:cache:${location.origin}:`;
+
+async function readCache<T>(key: string): Promise<Entry<T> | null> {
 	try {
-		sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), value }));
+		if (sessionArea) return ((await sessionArea.get(scope + key))[scope + key] as Entry<T> | undefined) ?? null;
+	} catch {}
+	try {
+		return JSON.parse(sessionStorage.getItem(scope + key) ?? "null");
 	} catch {
-		// Quota or private mode: the data is still good, just not cached.
+		return null;
 	}
 }
 
+function writeCache(key: string, value: unknown) {
+	const entry = { at: Date.now(), value };
+	const fallback = () => {
+		try {
+			sessionStorage.setItem(scope + key, JSON.stringify(entry));
+		} catch {
+			// Quota or private mode: the data is still good, just not cached.
+		}
+	};
+	if (!sessionArea) return fallback();
+	sessionArea.set({ [scope + key]: entry }).catch(fallback);
+}
+
+/** Drops every cached answer whose key starts with `prefix`, in this Canvas. */
+export async function dropCached(prefix: string) {
+	for (const k of Object.keys(sessionStorage)) if (k.startsWith(scope + prefix)) sessionStorage.removeItem(k);
+	try {
+		if (!sessionArea) return;
+		const all = await sessionArea.get(null);
+		const keys = Object.keys(all).filter((k) => k.startsWith(scope + prefix));
+		if (keys.length) await sessionArea.remove(keys);
+	} catch {}
+}
+
+/** Loads in progress, so two features asking at once share one request. */
+const inFlight = new Map<string, Promise<unknown>>();
+
 /**
- * Stale-while-revalidate over sessionStorage: paint instantly from the last
- * answer, then refresh. Dashboards feel slow when grades pop in late.
- * `onFresh` may return false to reject a refresh that lost a race with a
- * write; it is then neither applied nor cached.
+ * Stale-while-revalidate: paint instantly from the last answer, then
+ * refresh. Dashboards feel slow when grades pop in late. `onFresh` may
+ * return false to reject a refresh that lost a race with a write; it is
+ * then neither applied nor cached.
  */
 export async function cached<T>(key: string, maxAgeMs: number, load: () => Promise<T>, onFresh?: (v: T) => boolean | void): Promise<T> {
-	const k = `kc:cache:${key}`;
-	let hit: { at: number; value: T } | null = null;
-	try {
-		hit = JSON.parse(sessionStorage.getItem(k) ?? "null");
-	} catch {}
+	const shared = <V>(fn: () => Promise<V>): Promise<V> => {
+		let p = inFlight.get(key) as Promise<V> | undefined;
+		if (!p) {
+			p = fn().finally(() => inFlight.delete(key));
+			inFlight.set(key, p);
+		}
+		return p;
+	};
+	const hit = await readCache<T>(key);
 	if (hit) {
 		if (Date.now() - hit.at > maxAgeMs) {
-			load()
+			shared(load)
 				.then((v) => {
-					if (onFresh?.(v) !== false) store(k, v);
+					if (onFresh?.(v) !== false) writeCache(key, v);
 				})
 				.catch(() => {});
 		}
 		return hit.value;
 	}
-	const value = await load();
-	store(k, value);
-	return value;
+	return shared(async () => {
+		const value = await load();
+		writeCache(key, value);
+		return value;
+	});
 }
 
 export type Enrollment = {
@@ -111,15 +158,6 @@ export type Course = {
 	grading_standard_id?: number | null;
 	grading_scheme?: [string, number][];
 };
-
-export function activeCourses(onFresh?: (v: Course[]) => void): Promise<Course[]> {
-	return cached(
-		"courses",
-		60_000,
-		() => getAll<Course>("/api/v1/courses?enrollment_state=active&include[]=total_scores&include[]=current_grading_period_scores&per_page=100"),
-		onFresh,
-	);
-}
 
 /** The score Canvas itself shows the student, honoring grading periods. */
 export function studentGrade(course: Course): { score: number | null; letter: string | null } | null {

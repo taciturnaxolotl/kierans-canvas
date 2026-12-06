@@ -39,7 +39,7 @@ function isPageSized(el: Element): boolean {
 	return w > innerWidth * 0.45 && h > innerHeight * 0.45;
 }
 
-type Reading = { roles: string; fg?: string };
+type Reading = { roles: string; fg?: string; eases?: boolean };
 
 /** Pure read: what role(s) an element plays, from the colors it paints. */
 function classify(el: Element, cs: CSSStyleDeclaration): Reading {
@@ -80,7 +80,10 @@ function classify(el: Element, cs: CSSStyleDeclaration): Reading {
 			break;
 		}
 	}
-	return { roles: roles.join(" "), fg: fgOut };
+	// Elements that transition their colors would visibly fade from Canvas's
+	// white into the theme when tagged; apply() freezes them for that write.
+	const eases = cs.transitionDuration !== "0s" && /all|color|background|border/.test(cs.transitionProperty);
+	return { roles: roles.join(" "), fg: fgOut, eases };
 }
 
 const CHUNK = 400;
@@ -90,7 +93,8 @@ const CHUNK = 400;
  * "already read" is a cheap attribute check and they are not read again.
  */
 function apply(readings: [Element, Reading][]) {
-	for (const [el, { roles, fg }] of readings) {
+	for (const [el, { roles, fg, eases }] of readings) {
+		if (eases && roles) el.setAttribute(STILL, "");
 		el.setAttribute(ATTR, roles);
 		if (fg) (el as HTMLElement).style.setProperty("--kc-fg", fg);
 	}
@@ -173,9 +177,28 @@ function skipSubtree(walker: TreeWalker, el: Element): Element | null {
 let observer: MutationObserver | null = null;
 let headObserver: MutationObserver | null = null;
 
+/** Dev builds: total main-thread time spent recoloring, readable by the test harness. */
+function timed<T>(label: string, fn: () => T): T {
+	if (process.env.KC_DEV) {
+		const t = performance.now();
+		try {
+			return fn();
+		} finally {
+			const html = document.documentElement;
+			const spent = performance.now() - t;
+			const prev = JSON.parse(html.getAttribute("data-kc-cost") ?? "{}");
+			prev[label] = Math.round(((prev[label] ?? 0) + spent) * 10) / 10;
+			prev[`${label}#`] = (prev[`${label}#`] ?? 0) + 1;
+			prev.max = Math.max(prev.max ?? 0, Math.round(spent * 10) / 10);
+			html.setAttribute("data-kc-cost", JSON.stringify(prev));
+		}
+	}
+	return fn();
+}
+
 export function startRecolor() {
 	if (observer || !document.body) return;
-	scan(document.body);
+	timed("initial", () => scan(document.body));
 
 	// Elements added recently, in case styles for them arrive after them.
 	let recent: { at: number; el: Element }[] = [{ at: performance.now(), el: document.body }];
@@ -184,7 +207,8 @@ export function startRecolor() {
 	let queued = false;
 	// We only ever write while this observer is disconnected, so our own
 	// attribute and inline-style changes never come back around as mutations.
-	const run = () => {
+	const run = () => timed("mutations", runNow);
+	const runNow = () => {
 		queued = false;
 		observer!.disconnect();
 		for (const el of added) if (el.isConnected) scan(el);
@@ -201,9 +225,12 @@ export function startRecolor() {
 			if (r.type === "childList") r.addedNodes.forEach((n) => n.nodeType === 1 && added.add(n as Element));
 			else changed.add(r.target as Element);
 		}
+		// Straight away, not next frame: React often commits inside an animation
+		// frame, and waiting for the following one lets new rows paint once in
+		// Canvas's white first. Mutation callbacks run before that paint.
 		if (!queued) {
 			queued = true;
-			requestAnimationFrame(run);
+			run();
 		}
 	});
 	const observe = () => observer!.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
@@ -220,9 +247,13 @@ export function startRecolor() {
 			recent = recent.filter((r) => now - r.at < 2500 && r.el.isConnected);
 			if (!observer || !recent.length) return;
 			observer.disconnect();
-			const els = recent.flatMap((r) => [r.el, ...r.el.querySelectorAll(`[${ATTR}]`)]);
+			// Something read before its styles arrived looked unstyled, so it got no
+			// role. Those are the only readings a late stylesheet can have made wrong.
+			const els = recent.flatMap((r) => [r.el, ...r.el.querySelectorAll(`[${ATTR}=""]`)]).filter((el) => el.getAttribute(ATTR) === "");
 			recent = [];
-			reread(els);
+			// Role-less elements carry none of our styling, so they can be read as
+			// they are, all reads and no writes, and only the ones that changed written.
+			timed("late-styles", () => apply(els.map((el) => [el, classify(el, getComputedStyle(el))] as [Element, Reading]).filter(([, r]) => r.roles)));
 			observe();
 		}, 250);
 	});
