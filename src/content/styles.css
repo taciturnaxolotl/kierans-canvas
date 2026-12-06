@@ -71,6 +71,20 @@ html[data-kc-theme] textarea {
 	color: var(--kc-text) !important;
 	border-color: var(--kc-border) !important;
 }
+/*
+ * InstUI draws an input's box on a wrapper (the "facade") with the real
+ * <input> transparent inside. Paint the box once, on the facade, or the
+ * field reads two-tone (input one color, arrow area another).
+ */
+html[data-kc-theme] body [class*="__facade"]:has(input, textarea) {
+	background-color: var(--kc-elevated) !important;
+	border-color: var(--kc-border) !important;
+}
+html[data-kc-theme] body [class*="__facade"] :is(input, textarea),
+html[data-kc-theme] body [class*="__facade"] [data-kc] {
+	background-color: transparent !important;
+	border-color: transparent !important;
+}
 /* Rows Canvas itself highlights on hover; not every list item (nav menus have their own). */
 html[data-kc-theme] :is(tbody tr, .ig-row, .ef-item-row, .ic-item-row):hover,
 html[data-kc-theme] [data-kc~="bg-s"]:is(button, [role="button"], [role="menuitem"], [role="option"]):hover {
@@ -96,6 +110,10 @@ html[data-kc-theme] body :is(.Button--primary, .btn-primary, .nav-badge, .menu-i
  * and the tables become proper cards.
  */
 html[data-kc-theme] body :is(#breadcrumbs, #breadcrumbs *, .ic-app-crumbs) {
+	background-color: transparent !important;
+}
+/* Canvas's previous/next footer under module items: a strip, not a card. */
+html[data-kc-theme] body .module-sequence-footer-content {
 	background-color: transparent !important;
 }
 html[data-kc-theme] body .header-bar {
