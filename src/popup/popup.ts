@@ -175,7 +175,7 @@ function themeSection(): El {
 		custom,
 		font,
 		toggle("removeLogo", "Hide sidebar logo"),
-		toggle("niceIcons", "Replace Canvas icons"),
+		toggle("niceIcons", "Cleaner Icons"),
 	);
 }
 
@@ -195,7 +195,7 @@ function dashboardSection(): El {
 		toggle("hideCompleted", "Hide submitted work", { sub: true, show: s.cardTasks }),
 		toggle("relativeDates", "Relative due dates", { sub: true, show: s.cardTasks }),
 		toggle("use24h", "24 hour time", { sub: true, show: s.cardTasks && !s.relativeDates }),
-		toggle("niceCards", "Restyle course cards"),
+		toggle("niceCards", "Superior Course Cards"),
 		toggle("condensedCards", "Condensed cards"),
 		toggle("gradientCards", "Gradient card headers"),
 		toggle("fullWidth", "Full width layout"),
@@ -217,7 +217,7 @@ function dashboardSection(): El {
 			),
 		),
 		toggle("confetti", "Confetti when you finish a task"),
-		toggle("betterTodo", "Replace the To Do sidebar"),
+		toggle("betterTodo", "Optimum Todo List"),
 	);
 }
 

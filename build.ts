@@ -22,8 +22,9 @@ const CANVAS = "https://*.instructure.com/*";
 function manifest(browser: Browser) {
 	return {
 		manifest_version: 3,
-		name: "kierans canvas",
-		short_name: "kierans canvas",
+		name: "Kieran's Canvas Improvements",
+		// Chrome cuts short names off at 12 characters in some places.
+		short_name: "Kieran's",
 		description: "Themes, grades, GPA, and a better PDF viewer for Canvas. Free and open source, no paywall.",
 		version: pkg.version,
 		icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
