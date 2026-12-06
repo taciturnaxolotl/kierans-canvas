@@ -90,6 +90,10 @@ html[data-kc-theme] :is(table.ic-Table tbody tr, .ig-row, .ef-item-row, .ic-item
 html[data-kc-theme] [data-kc~="bg-s"]:is(button, [role="button"], [role="menuitem"], [role="option"]):hover {
 	background-color: var(--kc-elevated) !important;
 }
+/* Canvas draws these row dividers as gray box-shadow hairlines, which the recolor never reads. */
+html[data-kc-theme] .ic-item-row {
+	box-shadow: 0 -1px 0 0 var(--kc-border), inset 0 -1px 0 0 var(--kc-border) !important;
+}
 
 /*
  * Things Canvas paints in its brand color: they take the palette's accent,
