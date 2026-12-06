@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { chroma, liftForDark, luminance, parseColor, parseHex, readableOn, toHex } from "../src/shared/color";
 import { computeGpa, defaultCredits, gradeFor, gradeLikeAssignment, parseCredits, parseCutoffs, stepFor, termHistory } from "../src/shared/gpa";
 import { DEFAULT_GPA_SCALE } from "../src/shared/settings";
-import { dueGroup, formatDue, inWindow, relative, themeActive } from "../src/shared/time";
+import { dueGroup, formatDue, inWindow, relative, themeActive, withinOverdue } from "../src/shared/time";
 
 describe("color", () => {
 	test("parses computed style strings", () => {
@@ -62,6 +62,14 @@ describe("time", () => {
 		expect(dueGroup(new Date(2026, 11, 6, 1), now)).toBe("Due tomorrow");
 		expect(dueGroup(new Date(2026, 11, 9, 13), now)).toBe("Due in 4 days");
 		expect(dueGroup(new Date(2026, 11, 20), now)).toBe("Due in 15 days");
+	});
+	test("overdue limit", () => {
+		const now = new Date(2026, 11, 5, 12).getTime();
+		const ago = (d: number) => new Date(now - d * 864e5);
+		expect(withinOverdue(ago(-3), 7, now)).toBe(true); // upcoming
+		expect(withinOverdue(ago(5), 7, now)).toBe(true);
+		expect(withinOverdue(ago(8), 7, now)).toBe(false);
+		expect(withinOverdue(ago(400), 0, now)).toBe(true); // no limit
 	});
 	test("relative dates", () => {
 		const now = at(12);

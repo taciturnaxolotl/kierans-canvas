@@ -1,7 +1,14 @@
+import { celebrate } from "./confetti";
 import { h } from "./dom";
 import { courseOf, isDone, planner, type PlannerItem } from "./planner";
 
 /** Planner controls shared by the course cards and the To Do sidebar. */
+
+let confettiOn = () => true;
+/** Lets the content script hand in the live setting without a settings import cycle. */
+export function setConfettiSetting(read: () => boolean) {
+	confettiOn = read;
+}
 
 function checkIcon(): SVGSVGElement {
 	const ns = "http://www.w3.org/2000/svg";
@@ -34,6 +41,12 @@ export function checkButton(i: PlannerItem): HTMLButtonElement | null {
 		onclick: (e: Event) => {
 			e.preventDefault();
 			e.stopPropagation();
+			// Finishing a task earns a little confetti; reading an announcement doesn't.
+			if (!news && !done && confettiOn()) {
+				const host = btn.closest<HTMLElement>("[style*='--kc-c'], [style*='--kc-course']");
+				const color = host && (getComputedStyle(host).getPropertyValue("--kc-c") || getComputedStyle(host).getPropertyValue("--kc-course")).trim();
+				void celebrate(btn, color || undefined);
+			}
 			void (news ? planner.toggleRead(i) : planner.toggle(i));
 		},
 	});

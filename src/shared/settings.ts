@@ -46,6 +46,9 @@ export const DEFAULTS = {
 
 	// to do sidebar + dates
 	betterTodo: true,
+	confetti: true,
+	/** How many days back overdue work stays listed; 0 shows all still-owed work. */
+	overdueDays: 14,
 	todoRange: 14,
 	relativeDates: false,
 	use24h: false,
@@ -62,6 +65,10 @@ export const DEFAULTS = {
 	 * course grade, or "none" to ignore the automatic guess.
 	 */
 	gpaSources: {} as Record<string, string>,
+	/** Goals and what-ifs on each course's Grades page. */
+	whatIf: true,
+	/** The letter each course is aimed at, by course id. */
+	gradeGoals: {} as Record<string, string>,
 	gpaPriorGpa: 0,
 	gpaPriorCredits: 0,
 

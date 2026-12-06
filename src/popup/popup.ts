@@ -202,6 +202,23 @@ function dashboardSection(): El {
 		toggle("gradientCards", "Gradient card headers"),
 		toggle("fullWidth", "Full width layout"),
 		toggle("hideFeedback", "Hide recent feedback"),
+		h(
+			"label",
+			{ class: "row" },
+			h("span", {}, "Show overdue work", h("small", {}, "On cards and in the To Do list")),
+			h(
+				"select",
+				{ "data-key": "overdueDays", onchange: (e: Event) => set({ overdueDays: Number((e.target as HTMLSelectElement).value) }) },
+				...[
+					[7, "1 week back"],
+					[14, "2 weeks back"],
+					[30, "1 month back"],
+					[90, "3 months back"],
+					[0, "All still owed"],
+				].map(([v, label]) => h("option", { value: String(v), selected: s.overdueDays === v }, String(label))),
+			),
+		),
+		toggle("confetti", "Confetti when you finish a task", { hint: "Off if Canvas's own celebrations are off" }),
 		toggle("betterTodo", "Better To Do list", { hint: "Grouped by due date, with check-offs and custom tasks saved to Canvas's planner" }),
 	);
 }
@@ -210,6 +227,7 @@ function gradesSection(): El {
 	return section(
 		"Grades",
 		toggle("gpa", "GPA calculator", { hint: "Term history, credits, and your grade scale, all on Canvas's Grades page" }),
+		toggle("whatIf", "Goals and what-ifs", { hint: "On each course's grades: what you need for a letter, and where you'd land" }),
 		s.gpa && native ? h("p", {}, h("a", { href: `${native.origin}/grades`, target: "_blank" }, "Open Grades")) : null,
 	);
 }

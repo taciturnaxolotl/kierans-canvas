@@ -5,7 +5,7 @@ import { h, keepFocus, onMutate, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
 import { icon } from "./icons";
 import { closePreview, previewOnHover } from "./preview";
-import { courseOf, dueOf, isDone, loadPlanner, NEWS_TYPES, planner, TASK_TYPES, type PlannerItem } from "./planner";
+import { courseOf, dueOf, isDone, loadPlanner, NEWS_TYPES, planner, TASK_TYPES, withinOverdueLimit, type PlannerItem } from "./planner";
 
 type Tab = "tasks" | "news" | "done";
 
@@ -124,7 +124,7 @@ export function betterTodo(get: () => Settings): Feature {
 		const horizon = now.getTime() + s.todoRange * 864e5;
 		const mine = planner.items.filter((i) => !onlyCourse || courseOf(i) === onlyCourse);
 		const tasks = mine.filter((i) => TASK_TYPES.has(i.plannable_type) && dueOf(i).getTime() <= horizon);
-		const open = tasks.filter((i) => !isDone(i) || planner.wasToggled(i));
+		const open = tasks.filter((i) => (!isDone(i) || planner.wasToggled(i)) && withinOverdueLimit(i, s.overdueDays));
 		// Checked-off tasks and read announcements, newest first, so either can be undone.
 		const done = [
 			...tasks.filter((i) => isDone(i) || (planner.wasToggled(i) && tab === "done")),

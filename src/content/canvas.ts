@@ -154,6 +154,7 @@ export type Course = {
 	end_at?: string | null;
 	concluded?: boolean;
 	syllabus_body?: string | null;
+	apply_assignment_group_weights?: boolean;
 	/** Set when the course has its own letter-grade scheme; `grading_scheme` is only trustworthy then. */
 	grading_standard_id?: number | null;
 	grading_scheme?: [string, number][];

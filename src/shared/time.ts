@@ -67,3 +67,12 @@ export function formatDue(date: Date, now: Date, opts: { relative: boolean; use2
 	}
 	return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+/**
+ * Whether work due at `due` is recent enough to list, given a limit in days
+ * on how old overdue work may be (0: no limit). Upcoming work always is.
+ */
+export function withinOverdue(due: Date, days: number, now = Date.now()): boolean {
+	const t = due.getTime();
+	return t >= now || days === 0 || now - t <= days * 864e5;
+}

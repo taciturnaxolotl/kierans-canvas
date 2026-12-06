@@ -1,3 +1,4 @@
+import { withinOverdue } from "../shared/time";
 import { cached, dropCached, getAll, send } from "./canvas";
 
 /**
@@ -31,8 +32,17 @@ export type PlannerItem = {
 export const TASK_TYPES = new Set(["assignment", "quiz", "discussion_topic", "sub_assignment", "planner_note", "wiki_page", "calendar_event"]);
 export const NEWS_TYPES = new Set(["announcement"]);
 
-const PAST_DAYS = 21;
 const FUTURE_DAYS = 60;
+/** The planner window reaches this far back; older still-owed work comes from Canvas's missing list. */
+const PLANNER_PAST_DAYS = 30;
+
+/**
+ * Whether overdue work is recent enough to show, per the user's limit in
+ * days (0 shows everything still owed). Upcoming work always shows.
+ */
+export function withinOverdueLimit(i: PlannerItem, days: number, now = Date.now()): boolean {
+	return withinOverdue(dueOf(i), days, now);
+}
 
 /** Canvas planner semantics: an explicit check mark beats the submission state. */
 export function isDone(i: PlannerItem): boolean {
@@ -100,12 +110,54 @@ function adjustUnreadBadge(courseId: string, delta: number) {
  */
 let writes = 0;
 
+type MissingAssignment = {
+	id: number;
+	name: string;
+	due_at: string | null;
+	course_id: number;
+	points_possible: number | null;
+	html_url: string;
+	planner_override?: PlannerItem["planner_override"];
+};
+
+/**
+ * Canvas's own list of work the student still owes, however old. Shaped
+ * like planner items so everything downstream treats them alike.
+ */
+async function missingWork(): Promise<PlannerItem[]> {
+	const list = await getAll<MissingAssignment>("/api/v1/users/self/missing_submissions?include[]=planner_overrides&filter[]=submittable&per_page=100");
+	return list
+		.filter((a) => a.due_at)
+		.map((a) => ({
+			course_id: a.course_id,
+			plannable_type: "assignment",
+			plannable_id: a.id,
+			plannable_date: a.due_at!,
+			plannable: { title: a.name, due_at: a.due_at, points_possible: a.points_possible, course_id: a.course_id },
+			html_url: a.html_url,
+			submissions: { submitted: false, excused: false, graded: false, missing: true },
+			planner_override: a.planner_override ?? null,
+		}));
+}
+
+/** Planner items plus older missing work the planner window doesn't reach, without duplicates. */
+async function fetchPlanner(): Promise<PlannerItem[]> {
+	const [window, missing] = await Promise.all([
+		getAll<PlannerItem>(`/api/v1/planner/items?start_date=${day(-PLANNER_PAST_DAYS)}&end_date=${day(FUTURE_DAYS)}&per_page=100`),
+		missingWork().catch(() => [] as PlannerItem[]),
+	]);
+	const seen = new Set(window.map((i) => `${i.plannable_type}:${i.plannable_id}`));
+	return [...window, ...missing.filter((i) => !seen.has(`${i.plannable_type}:${i.plannable_id}`))];
+}
+
 export function loadPlanner(): Promise<PlannerItem[]> {
 	const startedAt = writes;
 	loading ??= cached(
-		`planner:${day(0)}`,
-		60_000,
-		() => getAll<PlannerItem>(`/api/v1/planner/items?start_date=${day(-PAST_DAYS)}&end_date=${day(FUTURE_DAYS)}&per_page=100`),
+		`planner:v2:${day(0)}`,
+		// Paint from cache instantly, but refresh on (almost) every page: check
+		// marks made in Canvas's own planner or the app should show up quickly.
+		5_000,
+		fetchPlanner,
 		(fresh) => {
 			if (writes !== startedAt) return false;
 			items = fresh;

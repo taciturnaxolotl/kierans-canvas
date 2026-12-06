@@ -2,12 +2,14 @@ import { DEFAULTS, loadSettings, onSettingsChanged, saveSettings, type Settings 
 import { dashboard } from "./dashboard";
 import { path, ready, type Feature } from "./dom";
 import { gpaPage } from "./gpa";
+import { gradeGoals } from "./whatif";
 import { handleNative, isNativeRequest } from "./native";
 import { niceIcons } from "./niceicons";
 import { nativePdf } from "./pdf";
 import { startRecolor, stopRecolor } from "./recolor";
 import css from "./styles.css" with { type: "text" };
 import { applyTheme, watchThemeTriggers } from "./theme";
+import { setConfettiSetting } from "./planner-ui";
 import { betterTodo } from "./todo";
 
 /**
@@ -35,6 +37,7 @@ const FEATURES: Record<string, FeatureDef> = {
 	dashboard: { when: (s) => (s.cardGrades || s.cardTasks || s.niceCards) && (path() === "/" || path() === "/dashboard"), start: dashboard },
 	todo: { when: (s) => s.betterTodo, start: betterTodo },
 	gpa: { when: (s) => s.gpa && path() === "/grades", start: gpaPage },
+	whatIf: { when: (s) => s.whatIf && /^\/courses\/\d+\/grades(\/\d+)?$/.test(path()), start: gradeGoals },
 	pdf: { when: (s) => s.nativePdf, start: nativePdf },
 	icons: { when: (s) => s.niceIcons, start: niceIcons },
 };
@@ -43,6 +46,7 @@ const isFrame = window !== window.top;
 let settings: Settings = DEFAULTS;
 const get = () => settings;
 const running = new Map<string, Promise<Feature>>();
+setConfettiSetting(() => settings.confetti);
 
 function readBoot(): Settings | null {
 	try {

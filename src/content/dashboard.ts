@@ -5,7 +5,7 @@ import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canva
 import { isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts } from "./grading";
 import { h, keepFocus, onMutate, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
-import { courseOf, dueOf, isDone, loadPlanner, planner, TASK_TYPES, type PlannerItem } from "./planner";
+import { courseOf, dueOf, isDone, loadPlanner, planner, type PlannerItem, TASK_TYPES, withinOverdueLimit } from "./planner";
 
 function cardCourse(card: Element): string | null {
 	return courseIdFrom(card.querySelector("a.ic-DashboardCard__link, a[href*='/courses/']")?.getAttribute("href"));
@@ -96,7 +96,7 @@ export function dashboard(get: () => Settings): Feature {
 					.filter((i) => courseOf(i) === id && TASK_TYPES.has(i.plannable_type))
 					.filter((i) => planner.wasToggled(i) || !(s.hideCompleted && isDone(i)))
 					// Past items only earn a spot when they are still owed.
-					.filter((i) => dueOf(i).getTime() >= now || planner.wasToggled(i) || (s.cardTasksPastDue && !isDone(i)))
+					.filter((i) => dueOf(i).getTime() >= now || planner.wasToggled(i) || (s.cardTasksPastDue && !isDone(i) && withinOverdueLimit(i, s.overdueDays, now)))
 					.sort((a, b) => dueOf(a).getTime() - dueOf(b).getTime())
 					.slice(0, s.cardTasksMax);
 				card.append(taskList(mine, s, hero));
