@@ -990,6 +990,11 @@ html[data-kc-theme="dark"] .kc-preview-course { color: color-mix(in oklab, var(-
 /* ---------- course grades: goals + what-if ---------- */
 
 .kc-whatif {
+	/* Never wider than its column, however long the assignment names. */
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+	overflow-wrap: anywhere;
 	--kc-w-accent: var(--kc-link, var(--ic-brand-primary, #0374b5));
 	--kc-w-muted: var(--kc-text-muted, #6b7780);
 	--kc-w-line: var(--kc-border, #d7dade);
@@ -1065,6 +1070,8 @@ html[data-kc-theme="dark"] .kc-preview-course { color: color-mix(in oklab, var(-
 .kc-wi-left { padding-top: 0.6rem; border-top: 1px solid var(--kc-w-line); }
 .kc-wi-left summary { cursor: pointer; color: var(--kc-w-muted); font-size: 0.8rem; }
 .kc-wi-left ul { list-style: none; margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.8rem; }
-.kc-wi-left li { display: flex; justify-content: space-between; gap: 0.5rem; }
+.kc-wi-left li { display: flex; justify-content: space-between; gap: 0.5rem; min-width: 0; }
+.kc-whatif > *, .kc-wi-left li a { min-width: 0; }
+.kc-wi-tried { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--kc-w-accent); }
 .kc-wi-left li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kc-wi-left li span { flex: none; color: var(--kc-w-muted); }

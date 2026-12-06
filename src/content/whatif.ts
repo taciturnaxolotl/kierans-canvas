@@ -34,6 +34,23 @@ function toGroups(api: ApiGroup[]): { groups: WhatIfGroup[]; byId: Map<number, A
 	return { groups, byId };
 }
 
+/**
+ * What-if scores typed into Canvas's own grade list, by assignment id.
+ * Canvas keeps each row's real score in `.original_score` and the tried one
+ * in `.what_if_score`; they differ only while a what-if is in play.
+ */
+function canvasWhatIfs(): Record<number, number> {
+	const out: Record<number, number> = {};
+	for (const row of document.querySelectorAll<HTMLElement>("#grades_summary tr.student_assignment[id^='submission_']")) {
+		const id = Number(row.id.slice("submission_".length));
+		// Canvas writes "-" (not empty) back on revert; only numbers are scores.
+		const tried = parseFloat(row.querySelector(".what_if_score")?.textContent ?? "");
+		const real = parseFloat(row.querySelector(".original_score")?.textContent ?? "");
+		if (Number.isFinite(tried) && tried !== real && Number.isFinite(id)) out[id] = tried;
+	}
+	return out;
+}
+
 const pct = (n: number | null) => (n === null ? "--" : `${Math.round(n * 100) / 100}%`);
 
 /**
@@ -70,8 +87,11 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 		const s = settings();
 		const cutoffs = cutoffsFor(s);
 		const letterOf = (p: number | null) => (p === null ? "" : (stepFor(p, s.gpaScale, cutoffs)?.letter ?? ""));
-		const current = courseGrade(groups, weighted);
-		const left = remaining(groups);
+		// Scores typed into Canvas's own what-if boxes count, here as in its total.
+		const overrides = canvasWhatIfs();
+		const tried = Object.keys(overrides).length;
+		const current = courseGrade(groups, weighted, { overrides });
+		const left = remaining(groups, overrides);
 		const leftPoints = left.reduce((n, a) => n + a.pointsPossible, 0);
 
 		// Goal letters: a couple below where you are, up to the top.
@@ -81,7 +101,7 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 		const chips = passing.slice(0, Math.min(passing.length, (here < 0 ? passing.length : here) + 3)).slice(0, 5).reverse();
 		const goal = s.gradeGoals[courseId] ?? passing[Math.max(0, here - 1)]?.letter ?? passing[0]?.letter ?? "A";
 		const target = passing.find((c) => c.letter === goal)?.min ?? 90;
-		const need = neededAverage(groups, weighted, target);
+		const need = neededAverage(groups, weighted, target, overrides);
 
 		// The bar spans from a little under the lowest letter on offer, to 100.
 		const lows = [current ?? 100, ...chips.map((c) => c.min)];
@@ -93,7 +113,7 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 		const projectedLetter = h("span", { class: "kc-wi-chip-letter" });
 		const sliderValue = h("output", {});
 		const showProjection = (avg: number) => {
-			const p = courseGrade(groups, weighted, { fill: avg / 100 });
+			const p = courseGrade(groups, weighted, { overrides, fill: avg / 100 });
 			sliderValue.textContent = `${avg}%`;
 			projectedText.textContent = pct(p);
 			projectedLetter.textContent = letterOf(p);
@@ -145,7 +165,7 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 			h(
 				"header",
 				{ class: "kc-wi-head" },
-				h("h2", {}, "What if"),
+				h("h2", {}, "What if", tried ? h("span", { class: "kc-wi-tried", title: "Includes the scores you're trying in the list" }, ` · ${tried} tried`) : ""),
 				h("span", { class: "kc-wi-now" }, h("strong", {}, pct(current)), h("span", { class: "kc-wi-chip-letter" }, letterOf(current))),
 			),
 			bar,
@@ -202,11 +222,28 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 	};
 
 	render();
+	// Canvas rewrites a row when a what-if score is entered or reverted.
+	let pending = false;
+	const watch = new MutationObserver(() => {
+		if (pending) return;
+		pending = true;
+		// A timer, not an animation frame: frames pause while the tab is hidden,
+		// and a stuck "pending" would swallow every later change.
+		setTimeout(() => {
+			pending = false;
+			render();
+		}, 0);
+	});
+	const summary = document.querySelector("#grades_summary");
+	if (summary) watch.observe(summary, { subtree: true, childList: true, characterData: true });
 	// The course's own cutoffs may live in its syllabus; refine once read.
 	if (course) syllabusFacts([course]).then((f) => ((facts.syllabus = f), render())).catch(() => {});
 
 	return {
-		stop: () => panel.remove(),
+		stop: () => {
+			panel.remove();
+			watch.disconnect();
+		},
 		update: render,
 	};
 }
