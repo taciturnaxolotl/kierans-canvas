@@ -241,7 +241,6 @@ function filesSection(): El {
 // ---------- native canvas settings, via the active tab ----------
 
 let tabId: number | undefined;
-let tabUrl: string | undefined;
 let native: NativeState | null = null;
 let status = "";
 let confirmPalette: (typeof CARD_PALETTES)[number] | null = null;
@@ -352,7 +351,6 @@ async function init() {
 	render();
 	const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 	tabId = tab?.id;
-	tabUrl = tab?.url;
 	if (tabId !== undefined) {
 		native = await ask<NativeState>({ kc: "native:get" }).catch(() => null);
 	}

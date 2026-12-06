@@ -29,7 +29,7 @@ function manifest(browser: Browser) {
 		version: pkg.version,
 		icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
 		action: { default_popup: "popup.html", default_icon: { 16: "icons/16.png", 32: "icons/32.png" } },
-		permissions: ["storage", "activeTab"],
+		permissions: ["storage"],
 		host_permissions: [CANVAS],
 		content_scripts: [
 			{
