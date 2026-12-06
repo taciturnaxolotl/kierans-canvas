@@ -1,7 +1,7 @@
 import { saveSettings, type Settings } from "../shared/settings";
 import { dueGroup, formatDueLong } from "../shared/time";
 import { allCourses, cached, courseColors, courseIdFrom, getAll, type Course } from "./canvas";
-import { h, keepFocus, onMutate, type Feature } from "./dom";
+import { h, keepFocus, onMutate, path, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
 import { icon } from "./icons";
 import { closeOrphanedPreview, closePreview, previewOnHover } from "./preview";
@@ -219,7 +219,7 @@ export function betterTodo(get: () => Settings): Feature {
 	 * feedback. Waits for Canvas's own list, which tells us this page has a
 	 * To Do at all.
 	 */
-	// Data loads only once Canvas shows a To Do on this page, not on every page.
+	// Data loads only on pages with a To Do, not on every page.
 	let loading = false;
 	const load = () => {
 		if (loading) return;
@@ -229,22 +229,31 @@ export function betterTodo(get: () => Settings): Feature {
 			colors = cols;
 			loaded = true;
 			render();
+			mount();
 		});
 	};
 
+	// The dashboard's sidebar arrives by XHR and paints a moment before Canvas
+	// mounts its To Do in it, so there we go in as soon as the sidebar lands.
+	const dashboard = ["/", "/dashboard"].includes(path());
 	const mount = () => {
-		const native = document.querySelector(".Sidebar__TodoListContainer");
-		const side = native?.closest("#right-side");
-		if (!native || !side || side.firstElementChild === root) return;
-		side.prepend(root);
+		const side = dashboard
+			? document.querySelector("#right-side:has(> :not(.placeholder))")
+			: document.querySelector(".Sidebar__TodoListContainer")?.closest("#right-side");
+		if (!side || side.firstElementChild === root) return;
 		load();
+		// Going in empty and then filling up would push the sidebar down twice.
+		if (!loaded) return;
+		side.prepend(root);
+		// The modal lives on <body>: if Canvas re-renders the sidebar and we move
+		// back into it, an open dialog must not be dragged out of the top layer.
+		if (!form.el.isConnected) document.body.append(form.el);
 	};
 
+	// Pages that almost always have one: be ready before Canvas draws it.
+	if (dashboard || /^\/courses\/\d+$/.test(path())) load();
 	const unsubscribe = planner.subscribe(render);
 	const stop = onMutate(mount, "todo-mount");
-	// The modal lives on <body>: if Canvas re-renders the sidebar and we move
-	// back into it, an open dialog must not be dragged out of the top layer.
-	document.body.append(form.el);
 	render();
 	// "Due today" and overdue red go stale on a tab left open; refresh them.
 	const tick = setInterval(() => loaded && !document.hidden && render(), 60_000);

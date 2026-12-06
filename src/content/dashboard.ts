@@ -53,11 +53,14 @@ export function dashboard(get: () => Settings): Feature {
 	let courses = new Map<string, Course>();
 	const facts: Facts = { syllabus: readSyllabusCache(), scored: new Map() };
 	let version = 0;
+	// Cards painted before the data arrives would grow when it does.
+	let loaded = false;
 
 	const load = async () => {
 		const s = get();
 		const [cs] = await Promise.all([s.cardGrades ? allCourses() : Promise.resolve([]), s.cardTasks ? loadPlanner() : null]);
 		courses = new Map(cs.map((c) => [String(c.id), c]));
+		loaded = true;
 		version++;
 		paint();
 		if (!s.cardGrades) return;
@@ -87,6 +90,7 @@ export function dashboard(get: () => Settings): Feature {
 				const dark = document.documentElement.getAttribute("data-kc-theme") === "dark";
 				if (rgb) card.style.setProperty("--kc-card-ink", dark ? toHex(liftForDark(rgb, 0.22)) : hero);
 			}
+			if (!loaded) continue;
 			// Up to date unless the settings or data changed, or React threw our bits away.
 			// (Not every card gets a badge, so "has a badge" can't be the test.)
 			const intact = (card.getAttribute("data-kc-badge") !== "1" || card.querySelector(".kc-grade")) && (!s.cardTasks || card.querySelector(".kc-tasks"));

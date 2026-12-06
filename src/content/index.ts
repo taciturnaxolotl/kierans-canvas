@@ -9,6 +9,7 @@ import { nativePdf } from "./pdf";
 import { startRecolor, stopRecolor } from "./recolor";
 import css from "./styles.css" with { type: "text" };
 import { applyTheme, watchThemeTriggers } from "./theme";
+import { holdSpace } from "./holds";
 import { setConfettiSetting } from "./planner-ui";
 import { betterTodo } from "./todo";
 
@@ -31,11 +32,17 @@ function writeBoot(s: Settings) {
 type FeatureDef = {
 	when: (s: Settings) => boolean;
 	start: (get: () => Settings) => Feature | Promise<Feature>;
+	/**
+	 * Starts while the page is still loading, on a Canvas we have seen, so
+	 * its data is in hand before Canvas first draws the spot it fills. Must
+	 * not need <body> until the DOM it waits for exists.
+	 */
+	early?: boolean;
 };
 
 const FEATURES: Record<string, FeatureDef> = {
-	dashboard: { when: (s) => (s.cardGrades || s.cardTasks || s.niceCards) && (path() === "/" || path() === "/dashboard"), start: dashboard },
-	todo: { when: (s) => s.betterTodo, start: betterTodo },
+	dashboard: { when: (s) => (s.cardGrades || s.cardTasks || s.niceCards) && (path() === "/" || path() === "/dashboard"), start: dashboard, early: true },
+	todo: { when: (s) => s.betterTodo, start: betterTodo, early: true },
 	gpa: { when: (s) => s.gpa && path() === "/grades", start: gpaPage },
 	whatIf: { when: (s) => s.whatIf && /^\/courses\/\d+\/grades(\/\d+)?$/.test(path()), start: gradeGoals },
 	pdf: { when: (s) => s.nativePdf, start: nativePdf },
@@ -66,6 +73,18 @@ function injectStyle() {
 	(document.head ?? document.documentElement).append(styleEl);
 }
 
+function start(name: string, def: FeatureDef) {
+	// A feature that fails to start is logged and forgotten, so the next sync can retry it.
+	const started = Promise.resolve()
+		.then(() => def.start(get))
+		.catch((e) => {
+			console.warn(`[kierans-canvas] ${name} failed to start`, e);
+			if (running.get(name) === started) running.delete(name);
+			return { stop() {} } satisfies Feature;
+		});
+	running.set(name, started);
+}
+
 function sync() {
 	const themed = applyTheme(settings);
 	if (themed && document.body) startRecolor();
@@ -75,17 +94,7 @@ function sync() {
 	for (const [name, def] of Object.entries(FEATURES)) {
 		const want = def.when(settings);
 		const current = running.get(name);
-		if (want && !current) {
-			// A feature that fails to start is logged and forgotten, so the next sync can retry it.
-			const started = Promise.resolve()
-				.then(() => def.start(get))
-				.catch((e) => {
-					console.warn(`[kierans-canvas] ${name} failed to start`, e);
-					if (running.get(name) === started) running.delete(name);
-					return { stop() {} } satisfies Feature;
-				});
-			running.set(name, started);
-		}
+		if (want && !current) start(name, def);
 		else if (!want && current) {
 			running.delete(name);
 			void current.then((f) => f.stop());
@@ -101,6 +110,7 @@ async function main() {
 		settings = boot;
 		injectStyle();
 		applyTheme(settings);
+		if (!isFrame) holdSpace();
 	}
 
 	// Listen before loading: a change that lands mid-load is kept and replayed
@@ -118,9 +128,12 @@ async function main() {
 	});
 
 	settings = { ...(await loadSettings()), ...early };
+	if (boot && !isFrame) for (const [name, def] of Object.entries(FEATURES)) if (def.early && def.when(settings)) start(name, def);
 	await ready();
 
 	if (isFrame ? !boot : !isCanvas()) {
+		for (const f of running.values()) void f.then((f) => f.stop());
+		running.clear();
 		styleEl?.remove();
 		document.documentElement.removeAttribute("data-kc-theme");
 		if (!isFrame) localStorage.removeItem(BOOT_KEY);
@@ -128,6 +141,7 @@ async function main() {
 	}
 
 	injectStyle();
+	if (!isFrame) holdSpace();
 	settings = { ...settings, ...early };
 	writeBoot(settings);
 	started = true;
