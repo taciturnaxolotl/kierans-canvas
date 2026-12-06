@@ -14,6 +14,7 @@ import { chroma, liftForDark, luminance, parseColor, toHex, type RGBA } from "..
  *                        (code, error red, success green): lifted, hue kept
  *   bd                   light gray borders
  *   ink                  saturated light backgrounds (highlights) that need dark text
+ *   in-ink               everything inside one of those
  *
  * styles.css maps each role onto the palette. Colored things, like course
  * colors and status badges, have chroma and are left alone.
@@ -126,11 +127,23 @@ function scan(root: Element) {
 	let el: Element | null = SKIP.has(root.tagName) || root.matches(SKIP_SELECTOR) ? null : root;
 	while (el) {
 		if (!el.hasAttribute(ATTR)) {
+			const cs = getComputedStyle(el);
+			// Hidden branches (collapsed modules, closed menus, templates) are most
+			// of a big Canvas page. Leave them unread: showing one changes an
+			// ancestor, and that change scans what's under it.
+			if (cs.display === "none") {
+				el.setAttribute(HID, "");
+				el = skipSubtree(walker, el);
+				continue;
+			}
+			el.removeAttribute(HID);
 			// Mid-animation colors lie; those are read again once frozen (below).
-			if (el.getAnimations().length) moving.push(el);
-			const reading = classify(el, getComputedStyle(el));
+			// Asking for animations is costly, so only where some are declared.
+			if ((cs.transitionDuration !== "0s" || cs.animationName !== "none") && el.getAnimations().length) moving.push(el);
+			const reading = classify(el, cs);
 			readings.push([el, reading]);
 			if (reading.roles.includes("ink")) {
+				for (const child of el.querySelectorAll("*")) readings.push([child, { roles: "in-ink" }]);
 				const next = skipSubtree(walker, el);
 				if (readings.length >= CHUNK) apply(readings.splice(0));
 				el = next;
@@ -151,12 +164,48 @@ function scan(root: Element) {
  */
 function reread(els: Element[]) {
 	const live = els.filter((el) => el.isConnected && !el.closest(SKIP_SELECTOR));
+	// Only elements we restyled need peeling back to see Canvas's colors; the
+	// rest read true as they are, and are written only if they gained a role.
 	for (const el of live) {
+		if (!el.getAttribute(ATTR)) continue;
 		el.setAttribute(STILL, "");
 		el.removeAttribute(ATTR);
 		(el as HTMLElement).style?.removeProperty("--kc-fg");
 	}
-	apply(live.map((el) => [el, classify(el, getComputedStyle(el))]));
+	const readings = live.map((el) => [el, classify(el, getComputedStyle(el))] as [Element, Reading]);
+	apply(readings.filter(([el, r]) => r.roles || el.getAttribute(ATTR) !== ""));
+}
+
+/**
+ * Hidden branches skipped by scan() carry this mark, so a change above one
+ * can find and read it once it shows, without walking everything around it.
+ * No stylesheet mentions it, so setting it costs no restyle.
+ */
+const HID = "data-kc-hid";
+
+function scanRevealed(root: Element) {
+	const marked = root.hasAttribute(HID) ? [root] : [];
+	marked.push(...root.querySelectorAll(`[${HID}]`));
+	for (const el of marked) if (el.isConnected && getComputedStyle(el).display !== "none") scan(el);
+}
+
+/** The inline-style properties classify() looks at; other style changes cannot move a reading. */
+const PAINT = ["color", "backgroundColor", "display"].concat(["Top", "Right", "Bottom", "Left"].flatMap((s) => [`border${s}Color`, `border${s}Width`, `border${s}Style`]));
+const scratch = document.createElement("div").style;
+function paintOf(css: string): string {
+	scratch.cssText = css;
+	return PAINT.map((p) => scratch.getPropertyValue(p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))).join("|");
+}
+
+/** Whether an attribute change could alter what the element paints. */
+function repaints(r: MutationRecord): boolean {
+	const el = r.target as Element;
+	const now = el.getAttribute(r.attributeName!) ?? "";
+	if (r.attributeName === "style") return paintOf(r.oldValue ?? "") !== paintOf(now);
+	// Canvas often rewrites a class attribute with the same classes, reformatted.
+	const was = new Set((r.oldValue ?? "").split(/\s+/).filter(Boolean));
+	const is = now.split(/\s+/).filter(Boolean);
+	return is.length !== was.size || is.some((c) => !was.has(c));
 }
 
 /**
@@ -190,6 +239,7 @@ export function startRecolor() {
 	let recent: { at: number; el: Element }[] = [{ at: performance.now(), el: document.body }];
 	const added = new Set<Element>();
 	const changed = new Set<Element>();
+	const shown = new Set<Element>();
 	let queued = false;
 	// We only ever write while this observer is disconnected, so our own
 	// attribute and inline-style changes never come back around as mutations.
@@ -201,25 +251,34 @@ export function startRecolor() {
 		const now = performance.now();
 		recent = recent.filter((r) => now - r.at < 2000 && r.el.isConnected);
 		for (const el of added) recent.push({ at: now, el });
-		reread([...changed].filter((el) => !added.has(el)));
+		const touched = [...changed].filter((el) => !added.has(el));
+		reread(touched);
+		// A change may have revealed a branch that was hidden when scanned.
+		for (const el of touched) if (el.isConnected) scanRevealed(el);
+		for (const el of shown) if (el.isConnected) scanRevealed(el);
 		added.clear();
 		changed.clear();
+		shown.clear();
 		observe();
 	};
 	observer = new MutationObserver((records) => {
 		for (const r of records) {
 			if (r.type === "childList") r.addedNodes.forEach((n) => n.nodeType === 1 && added.add(n as Element));
-			else changed.add(r.target as Element);
+			else if (r.attributeName === "class" || r.attributeName === "style") {
+				if (repaints(r)) changed.add(r.target as Element);
+			}
+			// These only show or hide things, often a sibling via CSS (`[aria-expanded] + ...`).
+			else shown.add((r.target as Element).parentElement ?? (r.target as Element));
 		}
 		// Straight away, not next frame: React often commits inside an animation
 		// frame, and waiting for the following one lets new rows paint once in
 		// Canvas's white first. Mutation callbacks run before that paint.
-		if (!queued) {
+		if (!queued && (added.size || changed.size || shown.size)) {
 			queued = true;
 			run();
 		}
 	});
-	const observe = () => observer!.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+	const observe = () => observer!.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open", "aria-expanded"], attributeOldValue: true });
 	observe();
 
 	// InstUI injects its CSS into <head> after the elements it styles exist,

@@ -182,8 +182,13 @@ html[data-kc-theme] [data-kc~="fg-m"] { color: var(--kc-text-muted) !important; 
 html[data-kc-theme] [data-kc~="fg-l"] { color: var(--kc-link) !important; }
 html[data-kc-theme="dark"] [data-kc~="fg-c"] { color: var(--kc-fg) !important; }
 html[data-kc-theme] [data-kc~="bd"] { border-color: var(--kc-border) !important; }
-html[data-kc-theme="dark"] [data-kc~="ink"],
-html[data-kc-theme="dark"] [data-kc~="ink"] * { color: #16181c !important; }
+/*
+ * Highlighted (saturated, light) boxes keep dark text. Their contents are
+ * tagged "in-ink" rather than matched with a descendant selector: a rule
+ * keyed on an ancestor's attribute makes every attribute change restyle the
+ * whole subtree beneath it, which on <body> is the entire page.
+ */
+html[data-kc-theme="dark"] :is([data-kc~="ink"], [data-kc~="in-ink"]) { color: #16181c !important; }
 
 /*
  * The school's nav logo is usually a JPEG on white, so it cannot be knocked
