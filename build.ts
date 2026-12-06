@@ -25,7 +25,7 @@ function manifest(browser: Browser) {
 		name: "Kieran's Canvas Improvements",
 		// Chrome cuts short names off at 12 characters in some places.
 		short_name: "Kieran's",
-		description: "Themes, grades, GPA, and a better PDF viewer for Canvas. Free and open source, no paywall.",
+		description: "A free (forever) and simple Canvas extension: a nicer UI and themes, todos, GPA tracking, and better PDFs.",
 		version: pkg.version,
 		icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
 		action: { default_popup: "popup.html", default_icon: { 16: "icons/16.png", 32: "icons/32.png" } },

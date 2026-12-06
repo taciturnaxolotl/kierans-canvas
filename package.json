@@ -1,7 +1,7 @@
 {
   "name": "kierans-canvas",
   "version": "0.1.0",
-  "description": "making canvas nicer to use",
+  "description": "Making Canvas just a little bit nicer to use :)",
   "type": "module",
   "private": true,
   "license": "MIT",
