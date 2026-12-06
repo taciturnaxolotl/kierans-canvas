@@ -42,46 +42,85 @@ function body(i: PlannerItem): Promise<string> {
 	return p;
 }
 
+/** What a preview may contain: text structure, tables, links, images. Nothing else survives. */
+const TAGS = new Set(["P", "BR", "HR", "DIV", "SPAN", "A", "B", "STRONG", "I", "EM", "U", "S", "SUB", "SUP", "SMALL", "MARK", "CODE", "PRE", "KBD", "BLOCKQUOTE", "UL", "OL", "LI", "DL", "DT", "DD", "H1", "H2", "H3", "H4", "H5", "H6", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TH", "TD", "CAPTION", "COLGROUP", "COL", "IMG", "FIGURE", "FIGCAPTION"]);
+const ATTRS: Record<string, Set<string>> = {
+	A: new Set(["href", "title"]),
+	IMG: new Set(["src", "alt", "title", "width", "height"]),
+	TD: new Set(["colspan", "rowspan"]),
+	TH: new Set(["colspan", "rowspan", "scope"]),
+	OL: new Set(["start", "type"]),
+};
+
+/** Only web links and Canvas-relative paths; never javascript:, data:, or anything else. */
+function safeUrl(raw: string): string | null {
+	try {
+		const u = new URL(raw, location.origin);
+		return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+	} catch {
+		return null;
+	}
+}
+
 /**
- * Canvas's own rich content, made inert for a preview: no scripts, frames,
- * forms, or handlers; links still work. Parsed, never assigned as HTML.
+ * Canvas's rich content rebuilt from scratch for a preview: allowed tags
+ * keep allowed attributes; everything else is dropped (scripts, frames,
+ * SVG, forms, styles, handlers) or unwrapped to its text. Canvas already
+ * sanitizes on its side; this is the second lock, since discussion text
+ * can come from other users. Parsed, never assigned as HTML.
  */
 function sanitized(html: string): Node[] {
 	const doc = new DOMParser().parseFromString(html, "text/html");
-	doc.querySelectorAll("script, style, iframe, object, embed, form, link, meta, video, audio").forEach((n) => n.remove());
-	for (const el of doc.body.querySelectorAll("*")) {
-		for (const a of [...el.attributes]) {
-			if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
+	const clean = (node: Node): Node[] => {
+		if (node.nodeType === Node.TEXT_NODE) return [document.createTextNode(node.textContent ?? "")];
+		if (node.nodeType !== Node.ELEMENT_NODE) return [];
+		const el = node as Element;
+		const kids = [...el.childNodes].flatMap(clean);
+		if (!TAGS.has(el.tagName)) {
+			// Unknown wrappers keep their text; anything executable or embedded is dropped whole.
+			return /^(SCRIPT|STYLE|IFRAME|FRAME|OBJECT|EMBED|SVG|MATH|TEMPLATE|FORM|NOSCRIPT|BASE|LINK|META|VIDEO|AUDIO|CANVAS)$/i.test(el.tagName) ? [] : kids;
 		}
-		if (el.tagName === "A") el.setAttribute("target", "_blank");
-	}
-	return [...doc.body.childNodes].map((n) => document.importNode(n, true));
+		const out = document.createElement(el.tagName.toLowerCase());
+		for (const name of ATTRS[el.tagName] ?? []) {
+			const value = el.getAttribute(name);
+			if (value == null) continue;
+			if (name === "href" || name === "src") {
+				const url = safeUrl(value);
+				if (url) out.setAttribute(name, url);
+			} else out.setAttribute(name, value);
+		}
+		if (el.tagName === "A") {
+			out.setAttribute("target", "_blank");
+			out.setAttribute("rel", "noopener noreferrer");
+		}
+		out.append(...kids);
+		return [out];
+	};
+	return [...doc.body.childNodes].flatMap(clean);
 }
 
 let pop: HTMLElement | null = null;
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
-let current: Element | null = null;
+let current: HTMLElement | null = null;
+const POP_ID = "kc-preview";
 
 function hide() {
 	clearTimeout(showTimer);
-	hideTimer = setTimeout(() => {
-		pop?.remove();
-		pop = null;
-		current = null;
-	}, 120);
+	hideTimer = setTimeout(closePreview, 120);
 }
 
 async function show(card: HTMLElement, i: PlannerItem) {
 	clearTimeout(hideTimer);
 	if (current === card) return;
+	closePreview();
 	current = card;
-	pop?.remove();
 	const content = h("div", { class: "kc-preview-body" }, h("p", { class: "kc-preview-empty" }, "Loading…"));
-	pop = h("aside", { class: "kc-preview kc-keep", role: "tooltip" }, h("h3", {}, i.plannable.title), content);
+	pop = h("aside", { id: POP_ID, class: "kc-preview kc-keep", role: "tooltip" }, h("h3", {}, i.plannable.title), content);
 	pop.style.setProperty("--kc-c", card.style.getPropertyValue("--kc-c"));
 	pop.addEventListener("mouseenter", () => clearTimeout(hideTimer));
 	pop.addEventListener("mouseleave", hide);
+	card.setAttribute("aria-describedby", POP_ID);
 	document.body.append(pop);
 
 	// Beside the card, toward the page; clamped to the viewport.
@@ -98,19 +137,35 @@ async function show(card: HTMLElement, i: PlannerItem) {
 	content.replaceChildren(...(nodes.length ? nodes : [h("p", { class: "kc-preview-empty" }, "No details.")]));
 }
 
-/** Wires a To Do card to show its preview after a short, deliberate hover. */
+/**
+ * Wires a To Do card to its preview: after a short, deliberate hover, or
+ * when keyboard focus lands in it. Escape, scrolling, or the card going
+ * away (a re-render under the cursor) closes it.
+ */
 export function previewOnHover(card: HTMLElement, i: PlannerItem) {
-	card.addEventListener("mouseenter", () => {
+	const soon = () => {
 		clearTimeout(showTimer);
 		clearTimeout(hideTimer);
-		showTimer = setTimeout(() => void show(card, i), 350);
-	});
+		showTimer = setTimeout(() => card.isConnected && void show(card, i), 350);
+	};
+	card.addEventListener("mouseenter", soon);
 	card.addEventListener("mouseleave", hide);
+	card.addEventListener("focusin", (e) => {
+		if ((e.target as Element).matches(":focus-visible")) soon();
+	});
+	card.addEventListener("focusout", (e) => {
+		if (!card.contains(e.relatedTarget as Node)) hide();
+	});
 }
 
 export function closePreview() {
 	clearTimeout(showTimer);
+	clearTimeout(hideTimer);
 	pop?.remove();
 	pop = null;
+	current?.removeAttribute("aria-describedby");
 	current = null;
 }
+
+addEventListener("keydown", (e: KeyboardEvent) => e.key === "Escape" && pop && closePreview());
+addEventListener("scroll", () => pop && closePreview(), { capture: true, passive: true });

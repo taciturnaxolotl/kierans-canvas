@@ -1,6 +1,7 @@
 import { CARD_PALETTES, FONTS, PALETTE_KEYS, THEME_PRESETS } from "../shared/palettes";
 import { DEFAULTS, loadSettings, saveSettings, type SettingKey, type Settings, type ThemeMode } from "../shared/settings";
 import type { NativeFlag, NativeRequest, NativeState } from "../content/native";
+import { syncSites } from "../shared/sites";
 
 type El = HTMLElement;
 
@@ -17,6 +18,25 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, 
 }
 
 let s: Settings = DEFAULTS;
+
+/**
+ * Sync storage allows about two writes a second, and every write reruns
+ * every open Canvas tab. Dragging a color picker would blow through both,
+ * so rapid edits coalesce into one write once the hand stops.
+ */
+let pending: Partial<Settings> = {};
+let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+function saveSoon(patch: Partial<Settings>) {
+	pending = { ...pending, ...patch };
+	clearTimeout(pendingTimer);
+	pendingTimer = setTimeout(() => {
+		void saveSettings(pending).catch((e) => console.warn("[kierans-canvas] save", e));
+		pending = {};
+	}, 250);
+}
+addEventListener("pagehide", () => {
+	if (pendingTimer && Object.keys(pending).length) void saveSettings(pending);
+});
 const set = (patch: Partial<Settings>) => {
 	s = { ...s, ...patch };
 	void saveSettings(patch);
@@ -32,7 +52,7 @@ function toggle(key: BoolKey, label: string, opts: { hint?: string; sub?: boolea
 		"label",
 		{ class: opts.sub ? "row sub" : "row", hidden: opts.show === false },
 		h("span", {}, label, opts.hint ? h("small", {}, opts.hint) : null),
-		h("input", { type: "checkbox", class: "switch", checked: s[key], onchange: (e: Event) => set({ [key]: (e.target as HTMLInputElement).checked }) }),
+		h("input", { type: "checkbox", class: "switch", "data-key": key, checked: s[key], onchange: (e: Event) => set({ [key]: (e.target as HTMLInputElement).checked }) }),
 	);
 }
 
@@ -53,7 +73,7 @@ function renderMode() {
 	const el = document.getElementById("mode")!;
 	el.replaceChildren(
 		...MODES.map(([mode, label]) =>
-			h("button", { role: "radio", "aria-checked": String(s.themeMode === mode), onclick: () => set({ themeMode: mode }) }, label),
+			h("button", { role: "radio", "data-key": `mode:${mode}`, "aria-checked": String(s.themeMode === mode), onclick: () => set({ themeMode: mode }) }, label),
 		),
 	);
 }
@@ -61,15 +81,30 @@ function renderMode() {
 // ---------- sections ----------
 
 function themeSection(): El {
+	// "Canvas" is no theme at all: Canvas exactly as the school styled it.
+	const canvasTile = h(
+		"button",
+		{ class: "preset", "data-key": "preset:canvas", "aria-pressed": String(s.themeMode === "off"), title: "Canvas as your school styles it", onclick: () => set({ themeMode: "off" }) },
+		h(
+			"span",
+			{ class: "swatch", style: "background:#f5f5f5" },
+			h("i", { style: "background:var(--canvas-nav, #394b58)" }),
+			h("i", {}, h("b", { style: "background:#fff;box-shadow:0 0 0 1px #c7cdd1" })),
+			h("i", {}, h("u", { style: "background:#0374b5" })),
+		),
+		"Canvas",
+	);
 	const presets = h(
 		"div",
 		{ class: "presets" },
+		canvasTile,
 		...THEME_PRESETS.map((p) =>
 			h(
 				"button",
 				{
 					class: "preset",
-					"aria-pressed": String(s.themePreset === p.id),
+					"data-key": `preset:${p.id}`,
+					"aria-pressed": String(s.themeMode !== "off" && s.themePreset === p.id),
 					title: p.name,
 					onclick: () => set({ themePreset: p.id, palette: p.palette, themeMode: s.themeMode === "off" ? "on" : s.themeMode }),
 				},
@@ -102,7 +137,7 @@ function themeSection(): El {
 						oninput: (e: Event) => {
 							// No re-render while dragging, or the picker closes under the cursor.
 							s = { ...s, themePreset: "custom", palette: { ...s.palette, [key]: (e.target as HTMLInputElement).value } };
-							void saveSettings({ themePreset: "custom", palette: s.palette });
+							saveSoon({ themePreset: "custom", palette: s.palette });
 						},
 					}),
 					label,
@@ -125,10 +160,10 @@ function themeSection(): El {
 	const font = h(
 		"label",
 		{ class: "row" },
-		h("span", {}, "Font"),
+		h("span", {}, "Font", s.font ? h("small", {}, "Loaded from Google Fonts") : null),
 		h(
 			"select",
-			{ onchange: (e: Event) => set({ font: (e.target as HTMLSelectElement).value }) },
+			{ "data-key": "font", onchange: (e: Event) => set({ font: (e.target as HTMLSelectElement).value }) },
 			h("option", { value: "", selected: !s.font }, "Canvas default"),
 			...FONTS.map((f) => h("option", { value: f, selected: s.font === f }, f)),
 		),
@@ -156,7 +191,7 @@ function dashboardSection(): El {
 			"label",
 			{ class: "row sub", hidden: !s.cardTasks },
 			h("span", {}, "Items per card"),
-			h("input", { type: "number", min: 1, max: 10, value: String(s.cardTasksMax), onchange: (e: Event) => set({ cardTasksMax: Math.max(1, parseInt((e.target as HTMLInputElement).value) || 3) }) }),
+			h("input", { type: "number", min: 1, max: 10, value: String(s.cardTasksMax), "data-key": "cardTasksMax", onchange: (e: Event) => set({ cardTasksMax: Math.min(10, Math.max(1, parseInt((e.target as HTMLInputElement).value) || 3)) }) }),
 		),
 		toggle("cardTasksPastDue", "Include unsubmitted past due", { sub: true, show: s.cardTasks }),
 		toggle("hideCompleted", "Hide submitted work", { sub: true, show: s.cardTasks }),
@@ -193,6 +228,7 @@ let tabId: number | undefined;
 let tabUrl: string | undefined;
 let native: NativeState | null = null;
 let status = "";
+let confirmPalette: (typeof CARD_PALETTES)[number] | null = null;
 
 async function ask<T>(req: NativeRequest): Promise<T> {
 	const res = await chrome.tabs.sendMessage(tabId!, req);
@@ -234,19 +270,39 @@ function canvasSection(): El {
 			...CARD_PALETTES.map((p) =>
 				h(
 					"button",
-					{ class: "card-palette", onclick: () => nativeDo({ kc: "native:cardColors", colors: p.colors }, `Coloring courses ${p.name}…`) },
+					{ class: "card-palette", "data-key": `palette:${p.id}`, "aria-pressed": String(confirmPalette?.id === p.id), onclick: () => ((confirmPalette = confirmPalette?.id === p.id ? null : p), render()) },
 					h("span", {}, p.name),
 					h("span", { class: "dots" }, ...p.colors.slice(0, 6).map((c) => h("i", { style: `background:${c}` }))),
 				),
 			),
 		),
+		// Recoloring rewrites the account's course colors, so it asks first.
+		confirmPalette &&
+			h(
+				"div",
+				{ class: "notice confirm" },
+				h("span", {}, `Recolor all dashboard courses ${confirmPalette.name} in Canvas? This changes them everywhere, including the app.`, n.colorBackup ? "" : " Your current colors are saved so you can restore them."),
+				h(
+					"div",
+					{ class: "confirm-actions" },
+					h("button", { class: "action", onclick: () => ((confirmPalette = null), render()) }, "Cancel"),
+					h("button", { class: "action primary", onclick: () => { const p = confirmPalette!; confirmPalette = null; void nativeDo({ kc: "native:cardColors", colors: p.colors }, `Coloring courses ${p.name}…`); } }, "Recolor"),
+				),
+			),
+		n.colorBackup &&
+			h(
+				"div",
+				{ class: "row" },
+				h("span", {}, "Your colors from before", h("small", {}, `Saved ${new Date(n.colorBackup.at).toLocaleDateString()}, ${n.colorBackup.count} courses`)),
+				h("button", { class: "action", onclick: () => nativeDo({ kc: "native:restoreColors" }, "Restoring your colors…") }, "Restore"),
+			),
 		h(
 			"label",
 			{ class: "row" },
 			h("span", {}, "Hide card color overlay"),
 			h("input", { type: "checkbox", class: "switch", checked: n.hideOverlays, onchange: (e: Event) => nativeDo({ kc: "native:overlays", hide: (e.target as HTMLInputElement).checked }, "Saving…") }),
 		),
-		...FLAG_LABELS.map(([flag, label]) =>
+		...FLAG_LABELS.filter(([flag]) => flag in n.flags).map(([flag, label]) =>
 			h(
 				"label",
 				{ class: "row" },
@@ -260,42 +316,26 @@ function canvasSection(): El {
 
 // ---------- other canvas sites ----------
 
-const scriptId = (origin: string) => `kc-${origin}`;
-
-/** Makes registered content scripts match the granted origins. Safe to run on every open. */
-async function syncSites() {
-	const registered = await chrome.scripting.getRegisteredContentScripts();
-	const have = new Set(registered.map((r) => r.id));
-	const want = new Set<string>();
-	for (const origin of s.extraOrigins) {
-		if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) continue;
-		want.add(scriptId(origin));
-		if (have.has(scriptId(origin))) continue;
-		await chrome.scripting.registerContentScripts([
-			{ id: scriptId(origin), matches: [`${origin}/*`], js: ["content.js"], runAt: "document_start", allFrames: true, persistAcrossSessions: true },
-		]);
-	}
-	const stale = [...have].filter((id) => id.startsWith("kc-") && !want.has(id));
-	if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
-}
-
 async function addSite(origin: string) {
-	// Firefox closes the popup when the permission prompt opens, so the save
-	// must start before it; syncSites finishes the job on the next open.
-	// The request itself has to be first in the click handler, with no await
-	// before it, or Firefox no longer counts it as a user action.
+	// The request has to be first in the click handler, with no await before
+	// it, or Firefox no longer counts it as a user action. Firefox also closes
+	// the popup when the prompt opens; the background script finishes the job.
 	const extraOrigins = [...new Set([...s.extraOrigins, origin])];
 	s = { ...s, extraOrigins };
 	const granted = chrome.permissions.request({ origins: [`${origin}/*`] });
-	void saveSettings({ extraOrigins });
+	const saved = saveSettings({ extraOrigins });
 	if (await granted) {
+		await saved;
 		await syncSites();
 		if (tabId) await chrome.tabs.reload(tabId);
 	}
 }
 
 async function removeSite(origin: string) {
-	set({ extraOrigins: s.extraOrigins.filter((o) => o !== origin) });
+	const extraOrigins = s.extraOrigins.filter((o) => o !== origin);
+	s = { ...s, extraOrigins };
+	await saveSettings({ extraOrigins });
+	render();
 	await chrome.permissions.remove({ origins: [`${origin}/*`] }).catch(() => false);
 	await syncSites();
 }
@@ -318,12 +358,19 @@ function sitesSection(): El {
 
 // ---------- render ----------
 
-function render() {
+function renderNow() {
 	const main = document.getElementById("app")!;
 	const scroll = main.scrollTop;
 	renderMode();
 	main.replaceChildren(themeSection(), dashboardSection(), gradesSection(), filesSection(), canvasSection(), sitesSection());
 	main.scrollTop = scroll;
+}
+
+/** Re-renders keeping keyboard focus on the same control (by its data-key). */
+function render() {
+	const key = document.activeElement?.getAttribute("data-key");
+	renderNow();
+	if (key) document.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
 async function init() {

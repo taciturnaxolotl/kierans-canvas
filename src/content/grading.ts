@@ -1,6 +1,6 @@
 import { gradeLikeAssignment, parseCredits, parseCutoffs, type Cutoff } from "../shared/gpa";
 import type { Settings } from "../shared/settings";
-import { cached, getAll, gpaGrade, type Course } from "./canvas";
+import { cached, get, getAll, gpaGrade, type Course } from "./canvas";
 
 /**
  * How a course's grade is decided, shared by the Grades page and the
@@ -11,9 +11,11 @@ import { cached, getAll, gpaGrade, type Course } from "./canvas";
 export type ScoredAssignment = { id: number; name: string; pct: number };
 export type CutoffSource = "canvas" | "syllabus" | "default";
 
-export type SyllabusFacts = { credits: number | null; cutoffs: Cutoff[] | null };
+export type SyllabusFacts = { credits: number | null; cutoffs: Cutoff[] | null; at?: number };
 
-const SYLLABUS_KEY = "kc:syllabus:v4";
+const SYLLABUS_KEY = "kc:syllabus:v5";
+/** A syllabus that said nothing (often an empty one in week one) is read again after this. */
+const RETRY_EMPTY_MS = 7 * 864e5;
 
 export function readSyllabusCache(): Record<string, SyllabusFacts> {
 	try {
@@ -30,17 +32,30 @@ export function readSyllabusCache(): Record<string, SyllabusFacts> {
  */
 export async function syllabusFacts(courses: Course[]): Promise<Record<string, SyllabusFacts>> {
 	const cache = readSyllabusCache();
-	if (courses.every((c) => String(c.id) in cache)) return cache;
-	const base = "/api/v1/courses?include[]=syllabus_body&per_page=100";
-	const lists = await Promise.all([getAll<Course>(base), getAll<Course>(`${base}&enrollment_state=completed`).catch(() => [])]);
-	for (const c of lists.flat()) {
-		const text = new DOMParser().parseFromString(c.syllabus_body ?? "", "text/html").body.textContent ?? "";
-		cache[String(c.id)] = { credits: parseCredits(text), cutoffs: parseCutoffs(text) };
-	}
-	// Courses we could not read at all: remember that too, so we stop asking.
-	for (const c of courses) cache[String(c.id)] ??= { credits: null, cutoffs: null };
-	localStorage.setItem(SYLLABUS_KEY, JSON.stringify(cache));
+	const stale = (f: SyllabusFacts | undefined) => !f || (f.credits == null && !f.cutoffs && Date.now() - (f.at ?? 0) > RETRY_EMPTY_MS);
+	const missing = courses.filter((c) => stale(cache[String(c.id)]));
+	if (!missing.length) return cache;
+	// One small request per course actually needed, a few at a time, rather
+	// than every syllabus the user ever had in one huge response.
+	await inBatches(missing, 4, async (c) => {
+		const body = await get<Course>(`/api/v1/courses/${c.id}?include[]=syllabus_body`)
+			.then((r) => r.syllabus_body ?? "")
+			.catch(() => "");
+		const text = new DOMParser().parseFromString(body, "text/html").body.textContent ?? "";
+		cache[String(c.id)] = { credits: parseCredits(text), cutoffs: parseCutoffs(text), at: Date.now() };
+	});
+	try {
+		localStorage.setItem(SYLLABUS_KEY, JSON.stringify(cache));
+	} catch {}
 	return cache;
+}
+
+/** Runs `fn` over `items`, at most `size` at once. */
+export async function inBatches<T>(items: T[], size: number, fn: (item: T) => Promise<void>): Promise<void> {
+	const queue = [...items];
+	await Promise.all(Array.from({ length: Math.min(size, queue.length) }, async () => {
+		for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item);
+	}));
 }
 
 /**

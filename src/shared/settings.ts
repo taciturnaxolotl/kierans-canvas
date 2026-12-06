@@ -4,7 +4,7 @@ export type ThemeMode = "off" | "on" | "system" | "schedule";
 
 export type GradeStep = { letter: string; min: number; points: number };
 
-/** The common US 4.0 scale with plus/minus. Editable in the popup. */
+/** The common US 4.0 scale with plus/minus. Edited at the bottom of Canvas's Grades page. */
 export const DEFAULT_GPA_SCALE: GradeStep[] = [
 	{ letter: "A", min: 93, points: 4.0 },
 	{ letter: "A-", min: 90, points: 3.7 },
@@ -23,7 +23,7 @@ export const DEFAULT_GPA_SCALE: GradeStep[] = [
 export const DEFAULTS = {
 	// appearance
 	themeMode: "off" as ThemeMode,
-	themePreset: "midnight",
+	themePreset: "clean",
 	palette: THEME_PRESETS[0]!.palette as Palette,
 	scheduleStart: "20:00",
 	scheduleEnd: "07:00",

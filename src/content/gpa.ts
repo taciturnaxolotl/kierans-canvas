@@ -1,8 +1,8 @@
 import { defaultCredits, gradeFor, termHistory, type GpaCourse, type TermGpa } from "../shared/gpa";
 import { DEFAULT_GPA_SCALE, saveSettings, type GradeStep, type Settings } from "../shared/settings";
 import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canvas";
-import { h, type Feature } from "./dom";
-import { isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts, type Resolved } from "./grading";
+import { h, keepFocus, type Feature } from "./dom";
+import { inBatches, isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts, type Resolved } from "./grading";
 
 type CreditSource = "you" | "syllabus" | "guess";
 
@@ -91,7 +91,7 @@ function scaleEditor(s: Settings): HTMLElement {
 				"div",
 				{ class: "kc-scale-presets" },
 				...SCALE_PRESETS.map((p) =>
-					h("button", { type: "button", class: "kc-chip", "aria-pressed": String(p === preset), onclick: () => save(p.steps) }, p.name),
+					h("button", { type: "button", class: "kc-chip", "data-key": `preset:${p.name}`, "aria-pressed": String(p === preset), onclick: () => save(p.steps) }, p.name),
 				),
 			),
 			h(
@@ -105,9 +105,9 @@ function scaleEditor(s: Settings): HTMLElement {
 						h(
 							"tr",
 							{},
-							h("td", {}, h("input", { class: "kc-gpa-input", value: step.letter, "aria-label": "Letter", onchange: (e: Event) => edit(i, "letter", (e.target as HTMLInputElement).value) })),
-							h("td", {}, h("input", { class: "kc-gpa-input", type: "number", step: 0.01, min: 0, value: String(step.points), "aria-label": `Points for ${step.letter}`, onchange: (e: Event) => edit(i, "points", (e.target as HTMLInputElement).value) })),
-							h("td", {}, h("input", { class: "kc-gpa-input", type: "number", step: 0.5, min: 0, max: 100, value: String(step.min), "aria-label": `Cutoff for ${step.letter}`, onchange: (e: Event) => edit(i, "min", (e.target as HTMLInputElement).value) }), " %"),
+							h("td", {}, h("input", { class: "kc-gpa-input", value: step.letter, "data-key": `scale:${i}:letter`, "aria-label": "Letter", onchange: (e: Event) => edit(i, "letter", (e.target as HTMLInputElement).value) })),
+							h("td", {}, h("input", { class: "kc-gpa-input", type: "number", step: 0.01, min: 0, value: String(step.points), "data-key": `scale:${i}:points`, "aria-label": `Points for ${step.letter}`, onchange: (e: Event) => edit(i, "points", (e.target as HTMLInputElement).value) })),
+							h("td", {}, h("input", { class: "kc-gpa-input", type: "number", step: 0.5, min: 0, max: 100, value: String(step.min), "data-key": `scale:${i}:min`, "aria-label": `Cutoff for ${step.letter}`, onchange: (e: Event) => edit(i, "min", (e.target as HTMLInputElement).value) }), " %"),
 							h("td", {}, h("button", { type: "button", class: "kc-src kc-src-you", title: `Remove ${step.letter}`, onclick: () => save(scale.filter((_, j) => j !== i)) }, "remove")),
 						),
 					),
@@ -199,6 +199,7 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 			class: "kc-gpa-input",
 			value: fmtCredits(r.credits),
 			"aria-label": `Credit hours for ${r.course.name}`,
+			"data-key": `credits:${id}`,
 			onchange: (e: Event) => {
 				const v = parseFloat((e.target as HTMLInputElement).value);
 				void saveSettings({ gpaCredits: { ...get().gpaCredits, [id]: Number.isFinite(v) ? v : 0 } });
@@ -236,6 +237,7 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 				{
 					class: "kc-gpa-input kc-source",
 					"aria-label": `Which assignment holds the grade for ${r.course.name}`,
+					"data-key": `source:${id}`,
 					title: "Canvas hides this course's total. Pick the assignment your instructor posts the course grade in.",
 					onchange: (e: Event) => void saveSettings({ gpaSources: { ...get().gpaSources, [id]: (e.target as HTMLSelectElement).value } }),
 				},
@@ -256,6 +258,7 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 			{
 				class: "kc-gpa-input kc-letter",
 				"aria-label": `Letter grade for ${r.course.name}`,
+				"data-key": `letter:${id}`,
 				title: `${why}. Pick a letter to match your transcript.`,
 				onchange: (e: Event) => {
 					const v = (e.target as HTMLSelectElement).value;
@@ -268,7 +271,8 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 		);
 	};
 
-	const render = () => {
+	const render = () => keepFocus(panel, renderNow);
+	const renderNow = () => {
 		const s = get();
 		const groups = groupTerms(courses, s, facts);
 		const terms = groups.filter((g) => g.key !== "other");
@@ -343,6 +347,7 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 					min: 0,
 					step,
 					class: "kc-gpa-input",
+					"data-key": key,
 					value: s[key] ? String(s[key]) : "",
 					placeholder: "0",
 					onchange: (e: Event) => void saveSettings({ [key]: parseFloat((e.target as HTMLInputElement).value) || 0 }),
@@ -383,9 +388,9 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 	const hidden = courses.filter((c) => isRealTerm(c) && !gpaGrade(c));
 	Promise.all([
 		syllabusFacts(courses).then((f) => (facts.syllabus = f)),
-		...hidden.map((c) =>
+		inBatches(hidden, 4, (c) =>
 			scoredAssignments(c.id)
-				.then((a) => facts.scored.set(String(c.id), a))
+				.then((a) => void facts.scored.set(String(c.id), a))
 				.catch(() => {}),
 		),
 	])

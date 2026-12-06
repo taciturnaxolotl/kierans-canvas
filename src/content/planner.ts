@@ -24,7 +24,6 @@ export type PlannerItem = {
 		linked_object_html_url?: string | null;
 	};
 	html_url?: string;
-	new_activity?: boolean;
 	submissions: false | { submitted: boolean; excused: boolean; graded: boolean; missing: boolean };
 	planner_override: { id: number; marked_complete: boolean } | null;
 };
@@ -59,6 +58,19 @@ function day(offset: number): string {
 	return new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
 }
 
+/**
+ * One write at a time per item, in click order: a quick double click must
+ * not create two overrides, and each write must see the last one's result.
+ */
+const inFlight = new WeakMap<PlannerItem, Promise<unknown>>();
+const overrideIds = new WeakMap<PlannerItem, number>();
+function serially(i: PlannerItem, write: () => Promise<unknown>): Promise<unknown> {
+	writes++;
+	const next = (inFlight.get(i) ?? Promise.resolve()).then(write, write);
+	inFlight.set(i, next);
+	return next;
+}
+
 function invalidate() {
 	for (const k of Object.keys(sessionStorage)) if (k.startsWith("kc:cache:planner")) sessionStorage.removeItem(k);
 }
@@ -82,12 +94,20 @@ function adjustUnreadBadge(courseId: string, delta: number) {
 	}
 }
 
+/**
+ * Bumped by every write. A background refresh that started before a write
+ * carries the old state, so it is dropped instead of undoing the write.
+ */
+let writes = 0;
+
 export function loadPlanner(): Promise<PlannerItem[]> {
+	const startedAt = writes;
 	loading ??= cached(
 		`planner:${day(0)}`,
 		60_000,
 		() => getAll<PlannerItem>(`/api/v1/planner/items?start_date=${day(-PAST_DAYS)}&end_date=${day(FUTURE_DAYS)}&per_page=100`),
 		(fresh) => {
+			if (writes !== startedAt) return false;
 			items = fresh;
 			emit();
 		},
@@ -104,8 +124,11 @@ export function loadPlanner(): Promise<PlannerItem[]> {
  * visibly lands, then let them go (they live on in Done, to undo).
  */
 const toggled = new WeakSet<PlannerItem>();
-// Matches styles.css: a beat to show the check, then the collapse.
-const LINGER_MS = 1300;
+/** How long a checked item stays gray before collapsing; styles.css reads it as --kc-hold. */
+const HOLD_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1000;
+const COLLAPSE_MS = 300;
+const LINGER_MS = HOLD_MS + COLLAPSE_MS;
+document.documentElement.style.setProperty("--kc-hold", `${HOLD_MS}ms`);
 function linger(i: PlannerItem) {
 	toggled.add(i);
 	setTimeout(() => {
@@ -125,48 +148,53 @@ export const planner = {
 	},
 
 	/** Optimistic: the circle fills now, and rolls back if Canvas says no. */
-	async toggle(i: PlannerItem) {
+	toggle(i: PlannerItem) {
 		const done = !isDone(i);
-		const before = i.planner_override;
-		i.planner_override = { id: before?.id ?? 0, marked_complete: done };
+		const shown = i.planner_override;
+		i.planner_override = { id: shown?.id ?? 0, marked_complete: done };
 		linger(i);
 		emit();
-		try {
-			const body = { plannable_type: i.plannable_type, plannable_id: i.plannable_id, marked_complete: done };
-			i.planner_override = (await (before?.id ? send("PUT", `/api/v1/planner/overrides/${before.id}`, body) : send("POST", "/api/v1/planner/overrides", body))) as PlannerItem["planner_override"];
-			invalidate();
-		} catch (e) {
-			console.warn("[kierans-canvas] mark complete", e);
-			i.planner_override = before;
-			emit();
-		}
+		return serially(i, async () => {
+			// The real override id, as left by whichever write finished last.
+			const id = overrideIds.get(i) ?? shown?.id;
+			try {
+				const body = { plannable_type: i.plannable_type, plannable_id: i.plannable_id, marked_complete: done };
+				const saved = (await (id ? send("PUT", `/api/v1/planner/overrides/${id}`, body) : send("POST", "/api/v1/planner/overrides", body))) as NonNullable<PlannerItem["planner_override"]>;
+				overrideIds.set(i, saved.id);
+				// A later click may already have flipped it back; it will write its own state.
+				if (i.planner_override?.marked_complete === done) i.planner_override = saved;
+				invalidate();
+			} catch (e) {
+				console.warn("[kierans-canvas] mark complete", e);
+				// Back to what Canvas has: the old override, or none at all.
+				i.planner_override = id ? { id, marked_complete: !done } : null;
+				emit();
+			}
+		});
 	},
 
-	/**
-	 * A planner note, optionally linked to an assignment in its course. Canvas
-	 * fills in the assignment's title when ours is blank, and allows only one
-	 * note per assignment.
-	 */
 	/**
 	 * Announcements are "done" once read, the same flag behind Canvas's unread
 	 * badges, so toggling one marks it read (or unread again) in Canvas.
 	 */
-	async toggleRead(i: PlannerItem) {
+	toggleRead(i: PlannerItem) {
 		const course = courseOf(i);
-		if (!course) return;
+		if (!course) return Promise.resolve();
 		const read = i.plannable.read_state !== "read";
 		i.plannable.read_state = read ? "read" : "unread";
 		linger(i);
 		emit();
-		try {
-			await send(read ? "PUT" : "DELETE", `/api/v1/courses/${course}/discussion_topics/${i.plannable_id}/read`);
-			adjustUnreadBadge(course, read ? -1 : 1);
-			invalidate();
-		} catch (e) {
-			console.warn("[kierans-canvas] mark read", e);
-			i.plannable.read_state = read ? "unread" : "read";
-			emit();
-		}
+		return serially(i, async () => {
+			try {
+				await send(read ? "PUT" : "DELETE", `/api/v1/courses/${course}/discussion_topics/${i.plannable_id}/read`);
+				adjustUnreadBadge(course, read ? -1 : 1);
+				invalidate();
+			} catch (e) {
+				console.warn("[kierans-canvas] mark read", e);
+				i.plannable.read_state = read ? "unread" : "read";
+				emit();
+			}
+		});
 	},
 
 	/** Renames or reschedules one of the user's own planner notes. */
@@ -175,6 +203,7 @@ export const planner = {
 		i.plannable.title = patch.title;
 		i.plannable.todo_date = i.plannable_date = patch.date.toISOString();
 		emit();
+		writes++;
 		try {
 			await send("PUT", `/api/v1/planner_notes/${i.plannable_id}`, { title: patch.title, todo_date: patch.date.toISOString() });
 			invalidate();
@@ -186,7 +215,29 @@ export const planner = {
 		}
 	},
 
+	/** Deletes one of the user's own planner notes, in Canvas too. */
+	async deleteNote(i: PlannerItem) {
+		const before = items;
+		items = items.filter((x) => x !== i);
+		emit();
+		writes++;
+		try {
+			await send("DELETE", `/api/v1/planner_notes/${i.plannable_id}`);
+			invalidate();
+		} catch (e) {
+			items = before;
+			emit();
+			throw e;
+		}
+	},
+
+	/**
+	 * A planner note, optionally linked to an assignment in its course. Canvas
+	 * fills in the assignment's title when ours is blank, and allows only one
+	 * note per assignment.
+	 */
 	async addNote(note: { title: string; date: Date; courseId?: string; assignmentId?: string }) {
+		writes++;
 		const saved = (await send("POST", "/api/v1/planner_notes", {
 			...(note.title && { title: note.title }),
 			todo_date: note.date.toISOString(),

@@ -44,7 +44,7 @@ export function nativePdf(): Feature {
 		frame.classList.add("kc-pdf-frame");
 		frame.setAttribute("data-kc-pdf", "native");
 
-		const toggle = h("a", { href: "#", role: "button" }, "Use Canvas viewer");
+		const toggle = h("button", { type: "button", class: "kc-link-button" }, "Use Canvas viewer");
 		toggle.addEventListener("click", (e) => {
 			e.preventDefault();
 			const native = frame.getAttribute("data-kc-pdf") === "native";

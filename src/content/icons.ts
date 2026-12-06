@@ -1,8 +1,6 @@
 // Lucide icons (ISC), inlined at build time. Only the ones we use ship.
 import bookOpen from "lucide-static/icons/book-open.svg" with { type: "text" };
 import calendar from "lucide-static/icons/calendar.svg" with { type: "text" };
-import chartColumn from "lucide-static/icons/chart-column.svg" with { type: "text" };
-import check from "lucide-static/icons/check.svg" with { type: "text" };
 import circleHelp from "lucide-static/icons/circle-help.svg" with { type: "text" };
 import clipboardCheck from "lucide-static/icons/clipboard-check.svg" with { type: "text" };
 import ellipsis from "lucide-static/icons/ellipsis-vertical.svg" with { type: "text" };
@@ -21,8 +19,6 @@ import video from "lucide-static/icons/video.svg" with { type: "text" };
 const SOURCES = {
 	"book-open": bookOpen,
 	calendar,
-	"chart-column": chartColumn,
-	check,
 	"circle-help": circleHelp,
 	"clipboard-check": clipboardCheck,
 	ellipsis,

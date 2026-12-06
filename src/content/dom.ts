@@ -22,33 +22,6 @@ export function ready(): Promise<void> {
 }
 
 /**
- * Calls `fn` for every element matching `selector`, now and as Canvas's React
- * renders more. Returns a stop function.
- */
-export function each(selector: string, fn: (el: Element) => void): () => void {
-	const seen = new WeakSet<Element>();
-	const run = () => {
-		for (const el of document.querySelectorAll(selector)) {
-			if (seen.has(el)) continue;
-			seen.add(el);
-			fn(el);
-		}
-	};
-	run();
-	let queued = false;
-	const mo = new MutationObserver(() => {
-		if (queued) return;
-		queued = true;
-		requestAnimationFrame(() => {
-			queued = false;
-			run();
-		});
-	});
-	mo.observe(document.documentElement, { childList: true, subtree: true });
-	return () => mo.disconnect();
-}
-
-/**
  * Runs `fn` after any DOM change, at most once a frame. For idempotent
  * "make sure our bits are there" passes, since React may wipe them on rerender.
  */
@@ -67,6 +40,18 @@ export function onMutate(fn: () => void): () => void {
 	fn();
 	mo.observe(document.documentElement, { childList: true, subtree: true });
 	return () => mo.disconnect();
+}
+
+/**
+ * Re-renders without losing the user's place: if focus was on a control
+ * inside `scope` that carries a `data-key`, the control with the same key
+ * gets focus back after `render` replaces the DOM.
+ */
+export function keepFocus(scope: Element, render: () => void) {
+	const active = document.activeElement;
+	const key = active && scope.contains(active) ? active.getAttribute("data-key") : null;
+	render();
+	if (key) scope.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 
 export const path = () => location.pathname.replace(/\/+$/, "") || "/";

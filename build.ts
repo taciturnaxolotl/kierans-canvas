@@ -7,6 +7,7 @@
  *   bun run build --zip      also write store-ready zips
  *   bun run build --dev      chrome only, with live reload and a settings hook for testing
  */
+if (process.argv.includes("--dev") && process.argv.includes("--zip")) throw new Error("--dev builds carry test hooks and must never be zipped for release");
 import { $ } from "bun";
 import { cp, mkdir, rm, watch } from "node:fs/promises";
 import pkg from "./package.json";
@@ -37,9 +38,12 @@ function manifest(browser: Browser) {
 				js: ["content.js"],
 				run_at: "document_start",
 				all_frames: true,
+				// The rich content editor is an about:blank frame; theme it too.
+				match_about_blank: true,
 			},
 		],
-		...(DEV && { background: { service_worker: "dev-reload.js" } }),
+		// Chrome runs it as a service worker; Firefox as an event page.
+		background: browser === "firefox" ? { scripts: ["background.js"] } : { service_worker: "background.js" },
 		...(browser === "firefox" && {
 			browser_specific_settings: {
 				gecko: { id: "kierans-canvas@dunkirk.sh", strict_min_version: "142.0", data_collection_permissions: { required: ["none"] } },
@@ -53,7 +57,7 @@ async function build(browser: Browser) {
 	await rm(out, { recursive: true, force: true });
 	await mkdir(out, { recursive: true });
 	const res = await Bun.build({
-		entrypoints: ["src/content/index.ts", "src/popup/popup.ts", ...(DEV ? ["src/dev-reload.ts"] : [])],
+		entrypoints: ["src/content/index.ts", "src/popup/popup.ts", "src/background.ts"],
 		outdir: out,
 		naming: "[name].[ext]",
 		target: "browser",

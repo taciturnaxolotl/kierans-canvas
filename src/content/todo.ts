@@ -1,8 +1,8 @@
 import { saveSettings, type Settings } from "../shared/settings";
 import { dueGroup, formatDueLong } from "../shared/time";
 import { activeCourses, cached, courseColors, courseIdFrom, getAll, type Course } from "./canvas";
-import { checkButton } from "./dashboard";
-import { h, onMutate, type Feature } from "./dom";
+import { h, keepFocus, onMutate, type Feature } from "./dom";
+import { checkButton } from "./planner-ui";
 import { icon } from "./icons";
 import { closePreview, previewOnHover } from "./preview";
 import { courseOf, dueOf, isDone, loadPlanner, NEWS_TYPES, planner, TASK_TYPES, type PlannerItem } from "./planner";
@@ -29,9 +29,10 @@ export function betterTodo(get: () => Settings): Feature {
 	let loaded = false;
 
 	const body = h("div", { class: "kc-todo-body" });
-	const tabs = h("div", { class: "kc-todo-tabs", role: "tablist" });
+	const tabs = h("div", { class: "kc-todo-tabs", role: "group", "aria-label": "Show" });
 	const range = h("select", {
 		class: "kc-todo-range",
+		"data-key": "range",
 		"aria-label": "How far ahead",
 		onchange: (e: Event) => void saveSettings({ todoRange: Number((e.target as HTMLSelectElement).value) }),
 	});
@@ -43,7 +44,6 @@ export function betterTodo(get: () => Settings): Feature {
 		h("header", { class: "kc-todo-head" }, h("h2", {}, "To Do"), range),
 		tabs,
 		body,
-		form.el,
 		add,
 	);
 
@@ -115,7 +115,10 @@ export function betterTodo(get: () => Settings): Feature {
 		return el;
 	};
 
-	const render = () => {
+	const render = () => keepFocus(root, renderNow);
+	const renderNow = () => {
+		// The cards are about to be replaced; a preview would point at nothing.
+		if (!root.contains(document.activeElement)) closePreview();
 		const s = get();
 		const now = new Date();
 		const horizon = now.getTime() + s.todoRange * 864e5;
@@ -147,7 +150,7 @@ export function betterTodo(get: () => Settings): Feature {
 			...tabDefs.map(([id, label, count]) =>
 				h(
 					"button",
-					{ type: "button", role: "tab", "aria-selected": String(tab === id), onclick: () => ((tab = id), render()) },
+					{ type: "button", "data-key": `tab:${id}`, "aria-pressed": String(tab === id), onclick: () => ((tab = id), render()) },
 					label,
 					count ? h("span", { class: "kc-todo-count" }, String(count)) : null,
 				),
@@ -187,6 +190,7 @@ export function betterTodo(get: () => Settings): Feature {
 							{
 								type: "button",
 								class: "kc-group-head",
+								"data-key": `group:${name}`,
 								"aria-expanded": String(!closed),
 								onclick: () => {
 									if (closed) collapsed.delete(name);
@@ -214,29 +218,47 @@ export function betterTodo(get: () => Settings): Feature {
 	 * feedback. Waits for Canvas's own list, which tells us this page has a
 	 * To Do at all.
 	 */
+	// Data loads only once Canvas shows a To Do on this page, not on every page.
+	let loading = false;
+	const load = () => {
+		if (loading) return;
+		loading = true;
+		Promise.all([loadPlanner(), activeCourses().catch(() => [] as Course[]), courseColors().catch(() => ({}))]).then(([, cs, cols]) => {
+			courses = new Map(cs.map((c) => [String(c.id), c]));
+			colors = cols;
+			loaded = true;
+			render();
+		});
+	};
+
 	const mount = () => {
 		const native = document.querySelector(".Sidebar__TodoListContainer");
 		const side = native?.closest("#right-side");
 		if (!native || !side || side.firstElementChild === root) return;
 		side.prepend(root);
+		load();
 	};
 
 	const unsubscribe = planner.subscribe(render);
 	const stop = onMutate(mount);
+	// The modal lives on <body>: if Canvas re-renders the sidebar and we move
+	// back into it, an open dialog must not be dragged out of the top layer.
+	document.body.append(form.el);
 	render();
-	Promise.all([loadPlanner(), activeCourses().catch(() => [] as Course[]), courseColors().catch(() => ({}))]).then(([, cs, cols]) => {
-		courses = new Map(cs.map((c) => [String(c.id), c]));
-		colors = cols;
-		loaded = true;
-		render();
-	});
+	// "Due today" and overdue red go stale on a tab left open; refresh them.
+	const tick = setInterval(() => loaded && !document.hidden && render(), 60_000);
+	const onVisible = () => !document.hidden && loaded && render();
+	document.addEventListener("visibilitychange", onVisible);
 
 	return {
 		stop() {
 			stop();
 			unsubscribe();
+			clearInterval(tick);
+			document.removeEventListener("visibilitychange", onVisible);
 			closePreview();
 			root.remove();
+			form.el.remove();
 		},
 		update: render,
 	};
@@ -270,17 +292,38 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 	/** Set while editing an existing note; the form then saves instead of adding. */
 	let editing: PlannerItem | null = null;
 	const submit = h("button", { type: "submit", class: "kc-btn kc-btn-primary" }, "Add");
+	const remove = h(
+		"button",
+		{
+			type: "button",
+			class: "kc-btn kc-btn-danger",
+			hidden: true,
+			onclick: async () => {
+				if (!editing) return;
+				try {
+					await planner.deleteNote(editing);
+					close();
+				} catch (err) {
+					error.textContent = `Canvas didn't delete it: ${(err as Error).message}`;
+				}
+			},
+		},
+		"Delete",
+	);
 
 	const close = () => el.close();
 
+	// Each load supersedes the last, so quick reopens never append twice.
+	let request = 0;
 	const loadAssignments = async (select?: string) => {
+		const mine = ++request;
 		link.replaceChildren(h("option", { value: "" }, "Not for an assignment"));
 		link.hidden = !course.value || !!editing;
 		assignments = [];
 		if (!course.value) return;
-		const requested = course.value;
-		assignments = await plannable(requested).catch(() => []);
-		if (course.value !== requested) return;
+		const found = await plannable(course.value).catch(() => []);
+		if (mine !== request) return;
+		assignments = found;
 		link.append(
 			...assignments.map((a) =>
 				h("option", { value: String(a.id), selected: String(a.id) === select }, a.due_at ? `${a.name} · ${new Date(a.due_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : a.name),
@@ -295,7 +338,7 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 		if (a?.due_at && !dateTouched) when.value = toLocalInput(new Date(a.due_at));
 	};
 
-	const heading = h("h2", {}, "New task");
+	const heading = h("h2", { id: "kc-task-heading" }, "New task");
 	const form = h(
 		"form",
 		{ class: "kc-todo-form", method: "dialog" },
@@ -307,12 +350,13 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 		h(
 			"div",
 			{ class: "kc-todo-form-row kc-todo-form-actions" },
+			remove,
 			h("button", { type: "button", class: "kc-btn", onclick: () => close() }, "Cancel"),
 			submit,
 		),
 	);
 	// The platform's own modal: focus trapping, Escape, and the top layer for free.
-	const el = h("dialog", { class: "kc-todo-dialog", "aria-label": "Task" }, form);
+	const el = h("dialog", { class: "kc-todo-dialog", "aria-labelledby": "kc-task-heading" }, form);
 	el.addEventListener("click", (e) => {
 		if (e.target === el) close(); // a click on the backdrop
 	});
@@ -367,6 +411,7 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 			dateTouched = !!editing;
 			title.placeholder = "What needs doing?";
 			submit.textContent = editing ? "Save" : "Add task";
+			remove.hidden = !editing;
 			heading.textContent = editing ? "Edit task" : opts.assignmentId ? "Plan a task" : "New task";
 			const pick = opts.courseId ?? (editing ? courseOf(editing) : null) ?? onlyCourse;
 			course.disabled = !!editing;

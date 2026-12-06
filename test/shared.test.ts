@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chroma, luminance, parseColor, parseHex, readableOn, toHex } from "../src/shared/color";
+import { chroma, liftForDark, luminance, parseColor, parseHex, readableOn, toHex } from "../src/shared/color";
 import { computeGpa, defaultCredits, gradeFor, gradeLikeAssignment, parseCredits, parseCutoffs, stepFor, termHistory } from "../src/shared/gpa";
 import { DEFAULT_GPA_SCALE } from "../src/shared/settings";
 import { dueGroup, formatDue, inWindow, relative, themeActive } from "../src/shared/time";
@@ -22,9 +22,20 @@ describe("color", () => {
 		expect(chroma(parseHex("#f5f5f5")!)).toBe(0);
 		expect(chroma(parseHex("#0374b5")!)).toBeGreaterThan(0.5);
 	});
-	test("readable text color", () => {
+	test("readable text color picks the higher contrast", () => {
 		expect(readableOn("#ffffff")).toBe("#000000");
 		expect(readableOn("#1e1e2e")).toBe("#ffffff");
+		// Mid-tone accents read better with black, though they "feel" dark.
+		expect(readableOn("#83a598")).toBe("#000000");
+		expect(readableOn("#7aa2f7")).toBe("#000000");
+		expect(readableOn("#2f5bc4")).toBe("#ffffff");
+	});
+	test("lifting colors for dark backgrounds keeps their hue", () => {
+		const red = parseHex("#c71f23")!;
+		const lifted = liftForDark(red);
+		expect(luminance(lifted)).toBeGreaterThanOrEqual(0.3);
+		expect(lifted.r).toBeGreaterThan(lifted.g);
+		expect(liftForDark(parseHex("#7cb3ff")!)).toEqual(parseHex("#7cb3ff")!);
 	});
 });
 

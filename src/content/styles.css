@@ -21,26 +21,26 @@ html[data-kc-theme="dark"] {
 	color-scheme: dark;
 }
 
-/* The page itself. Everything else is tagged by recolor.ts. */
+/* The page itself. Everything else is tagged by recolor.ts; `body` lets these win over its roles. */
 html[data-kc-theme],
 html[data-kc-theme] body,
-html[data-kc-theme] #application,
-html[data-kc-theme] #wrapper,
-html[data-kc-theme] #main,
-html[data-kc-theme] #not_right_side,
-html[data-kc-theme] #content-wrapper,
-html[data-kc-theme] #right-side-wrapper,
-html[data-kc-theme] #right-side,
-html[data-kc-theme] .ic-Layout-wrapper,
-html[data-kc-theme] .ic-Layout-contentMain,
-html[data-kc-theme] .ic-app-main-content,
-html[data-kc-theme] .ic-app-nav-toggle-and-crumbs,
-html[data-kc-theme] #dashboard_header_container,
-html[data-kc-theme] .ic-Dashboard-header__layout,
-html[data-kc-theme] #left-side,
-html[data-kc-theme] #section-tabs,
-html[data-kc-theme] .ic-app-course-menu,
-html[data-kc-theme] #tinymce {
+html[data-kc-theme] body #application,
+html[data-kc-theme] body #wrapper,
+html[data-kc-theme] body #main,
+html[data-kc-theme] body #not_right_side,
+html[data-kc-theme] body #content-wrapper,
+html[data-kc-theme] body #right-side-wrapper,
+html[data-kc-theme] body #right-side,
+html[data-kc-theme] body .ic-Layout-wrapper,
+html[data-kc-theme] body .ic-Layout-contentMain,
+html[data-kc-theme] body .ic-app-main-content,
+html[data-kc-theme] body .ic-app-nav-toggle-and-crumbs,
+html[data-kc-theme] body #dashboard_header_container,
+html[data-kc-theme] body .ic-Dashboard-header__layout,
+html[data-kc-theme] body #left-side,
+html[data-kc-theme] body #section-tabs,
+html[data-kc-theme] body .ic-app-course-menu,
+html[data-kc-theme] body #tinymce  {
 	background-color: var(--kc-background) !important;
 	color: var(--kc-text);
 }
@@ -71,9 +71,23 @@ html[data-kc-theme] textarea {
 	color: var(--kc-text) !important;
 	border-color: var(--kc-border) !important;
 }
-html[data-kc-theme] :is(tr, li, .ig-row, .ef-item-row, .ic-item-row):hover,
+/* Rows Canvas itself highlights on hover; not every list item (nav menus have their own). */
+html[data-kc-theme] :is(tbody tr, .ig-row, .ef-item-row, .ic-item-row):hover,
 html[data-kc-theme] [data-kc~="bg-s"]:is(button, [role="button"], [role="menuitem"], [role="option"]):hover {
 	background-color: var(--kc-elevated) !important;
+}
+
+/*
+ * Things Canvas paints in its brand color: they take the palette's accent,
+ * and the text on them takes whichever of black or white reads on it.
+ */
+html[data-kc-theme] body :is(.Button--primary, .btn-primary, .nav-badge, .ic-unread-badge__count, .menu-item__badge, .ic-DashboardCard__action-badge),
+html[data-kc-theme] body :is(.Button--primary, .btn-primary, .nav-badge, .menu-item__badge, .ic-DashboardCard__action-badge) * {
+	color: var(--kc-on-link) !important;
+}
+html[data-kc-theme] body :is(.Button--primary, .btn-primary, .nav-badge, .menu-item__badge, .ic-DashboardCard__action-badge) {
+	background-color: var(--kc-link) !important;
+	border-color: var(--kc-link) !important;
 }
 
 /* ---------- recolor roles ---------- */
@@ -81,22 +95,43 @@ html[data-kc-theme] [data-kc~="bg-s"]:is(button, [role="button"], [role="menuite
 [data-kc-still] { transition: none !important; }
 html[data-kc-theme="dark"] * { text-shadow: none !important; }
 
+html[data-kc-theme] [data-kc~="bg-p"] { background-color: var(--kc-background) !important; }
 html[data-kc-theme] [data-kc~="bg-s"] { background-color: var(--kc-surface) !important; }
 html[data-kc-theme] [data-kc~="bg-e"] { background-color: var(--kc-elevated) !important; }
 html[data-kc-theme] [data-kc~="bg-b"] { background-color: var(--kc-border) !important; }
 html[data-kc-theme] [data-kc~="fg-t"] { color: var(--kc-text) !important; }
 html[data-kc-theme] [data-kc~="fg-m"] { color: var(--kc-text-muted) !important; }
 html[data-kc-theme] [data-kc~="fg-l"] { color: var(--kc-link) !important; }
+html[data-kc-theme="dark"] [data-kc~="fg-c"] { color: var(--kc-fg) !important; }
 html[data-kc-theme] [data-kc~="bd"] { border-color: var(--kc-border) !important; }
 html[data-kc-theme="dark"] [data-kc~="ink"],
 html[data-kc-theme="dark"] [data-kc~="ink"] * { color: #16181c !important; }
 
 /*
- * Logos are usually dark artwork on white. Inverting with a half-turn of hue
- * keeps their colors but flips the lightness, and `lighten` then lets the
- * sidebar show through where the white used to be.
+ * The school's nav logo is usually a JPEG on white, so it cannot be knocked
+ * out or recolored without mangling the brand. Instead it sits in the
+ * sidebar as an inset rounded tile, like an app icon, in its true colors.
  */
-html[data-kc-theme="dark"] :is(.ic-app-header__logomark, .ic-sidebar-logo__image) {
+html[data-kc-theme] .ic-app-header__logomark-container {
+	background: var(--kc-sidebar) !important;
+	padding: 12px 14px 8px !important;
+}
+html[data-kc-theme] .ic-app-header__logomark {
+	border-radius: 12px;
+	background-color: #fff !important;
+	background-size: 82% auto !important;
+	background-origin: content-box;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+	aspect-ratio: 1;
+	height: auto !important;
+}
+
+/*
+ * The right-hand logo is usually a transparent PNG of dark artwork. On dark
+ * pages, a half-turn of hue after inverting keeps its colors' identity while
+ * flipping lightness, and `lighten` drops what was its white.
+ */
+html[data-kc-theme="dark"] .ic-sidebar-logo__image {
 	filter: invert(1) hue-rotate(180deg);
 	mix-blend-mode: lighten;
 }
@@ -368,7 +403,7 @@ html[data-kc-card-grades-hover] .ic-DashboardCard:is(:hover, :has(:focus-visible
 .kc-check[aria-checked="true"] svg { opacity: 1; color: #fff; animation: kc-pop 220ms cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes kc-pop { from { transform: scale(0.4); } }
 .kc-tasks-list li { max-height: 3rem; overflow: hidden; }
-.kc-tasks-list li.kc-leaving { animation: kc-row-out 260ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold) forwards; }
+.kc-tasks-list li.kc-leaving { animation: kc-row-out 260ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold, 1000ms) forwards; }
 @keyframes kc-row-out { to { max-height: 0; padding-block: 0; opacity: 0; } }
 .kc-done a { text-decoration: line-through !important; opacity: 0.5; }
 .kc-done time { opacity: 0.35; }
@@ -475,10 +510,9 @@ html[data-kc-card-grades-hover] .ic-DashboardCard:is(:hover, :has(:focus-visible
  * so everything below glides up instead of jumping. Spacing lives inside the
  * slot (as the card's margin) so it collapses too.
  */
-:root { --kc-hold: 1000ms; }
 .kc-group, .kc-item-slot { display: grid; grid-template-rows: 1fr; }
 .kc-collapse { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
-.kc-leaving { animation: kc-collapse 280ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold) forwards; }
+.kc-leaving { animation: kc-collapse 280ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold, 1000ms) forwards; }
 @keyframes kc-collapse { to { grid-template-rows: 0fr; opacity: 0; } }
 
 .kc-group-head {
@@ -672,7 +706,6 @@ a.kc-item-title:focus-visible { outline: none; }
 	--kc-g-border: var(--kc-border, #d7dade);
 	--kc-g-muted: var(--kc-text-muted, #6b7780);
 	--kc-g-accent: var(--kc-link, var(--ic-brand-primary, #0374b5));
-	--kc-g-raised: var(--kc-elevated, #f5f6f7);
 	max-width: 52rem;
 	margin: 1.5rem 0;
 }
@@ -847,3 +880,21 @@ html[data-kc-theme="dark"][data-kc-dark-pdf] :is(.kc-pdf-frame, #doc_preview ifr
 .kc-preview-body table { max-width: 100%; font-size: inherit; }
 .kc-preview-body :is(p, ul, ol) { margin: 0 0 0.5rem; }
 .kc-preview-empty { margin: 0; color: var(--kc-text-muted, #6b7780); }
+
+.kc-todo-form-actions { display: flex; gap: 0.5rem; }
+.kc-todo-form-actions .kc-btn { flex: 1; }
+.kc-todo-form-actions .kc-btn-danger { flex: 0 0 auto; margin-right: auto; color: #d63c4f; }
+
+/* People who asked their OS for less motion get none of ours. */
+@media (prefers-reduced-motion: reduce) {
+	.kc-todo, .kc-todo *, .kc-todo-dialog, .kc-todo-dialog *, .kc-preview, .kc-gpa *,
+	.ic-DashboardCard, .ic-DashboardCard *, .kc-tasks * {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0ms !important;
+		transition-duration: 0.01ms !important;
+	}
+	html[data-kc-nice-cards] .ic-DashboardCard:hover { transform: none; }
+}
+
+.kc-link-button { padding: 0; border: 0; background: none; color: var(--kc-link, var(--ic-link-color, #0374b5)); font: inherit; cursor: pointer; }
+.kc-link-button:hover { text-decoration: underline; }

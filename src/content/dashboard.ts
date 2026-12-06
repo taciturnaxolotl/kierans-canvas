@@ -1,9 +1,10 @@
 import type { Settings } from "../shared/settings";
 import { formatDue } from "../shared/time";
 import { gradeFor } from "../shared/gpa";
-import { allCourses, courseIdFrom, gpaGrade, type Course } from "./canvas";
+import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canvas";
 import { readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts } from "./grading";
-import { h, onMutate, type Feature } from "./dom";
+import { h, keepFocus, onMutate, type Feature } from "./dom";
+import { checkButton } from "./planner-ui";
 import { courseOf, dueOf, isDone, loadPlanner, planner, TASK_TYPES, type PlannerItem } from "./planner";
 
 function cardCourse(card: Element): string | null {
@@ -17,37 +18,6 @@ function gradeBadge(course: Course, s: Settings, facts: Facts): HTMLElement | nu
 	const step = gradeFor({ score: r.grade?.score ?? null, letter: r.letter, credits: 1, cutoffs: r.cutoffs }, s.gpaScale);
 	const pct = r.grade?.score != null ? `${Math.round(r.grade.score * 100) / 100}%` : null;
 	return h("span", { class: "kc-grade" }, step?.letter ?? pct ?? "", step && pct ? h("small", {}, pct) : null);
-}
-
-function checkIcon(): SVGSVGElement {
-	const ns = "http://www.w3.org/2000/svg";
-	const svg = document.createElementNS(ns, "svg");
-	svg.setAttribute("viewBox", "0 0 16 16");
-	svg.setAttribute("aria-hidden", "true");
-	const path = document.createElementNS(ns, "path");
-	for (const [k, v] of Object.entries({ d: "M4 8.5l2.5 2.5L12 5.5", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })) path.setAttribute(k, v);
-	svg.append(path);
-	return svg;
-}
-
-export function checkButton(i: PlannerItem): HTMLButtonElement {
-	const news = i.plannable_type === "announcement";
-	const done = news ? i.plannable.read_state === "read" : isDone(i);
-	const btn = h("button", {
-		type: "button",
-		class: "kc-check",
-		role: "checkbox",
-		"aria-checked": String(done),
-		"aria-label": `Mark ${i.plannable.title} ${news ? (done ? "unread" : "read") : done ? "not done" : "done"}`,
-		title: news ? (done ? "Mark unread" : "Mark read") : undefined,
-		onclick: (e: Event) => {
-			e.preventDefault();
-			e.stopPropagation();
-			void (news ? planner.toggleRead(i) : planner.toggle(i));
-		},
-	});
-	btn.append(checkIcon());
-	return btn;
 }
 
 function taskList(items: PlannerItem[], s: Settings, color: string | undefined): HTMLElement {
@@ -91,7 +61,8 @@ export function dashboard(get: () => Settings): Feature {
 		paint();
 		if (!s.cardGrades) return;
 		// Cutoffs and hidden totals need more reading; paint again once known.
-		const onCards = [...document.querySelectorAll(".ic-DashboardCard")].map(cardCourse).flatMap((id) => (id && courses.get(id) ? [courses.get(id)!] : []));
+		// Current courses, not the cards on screen: React may not have drawn them yet.
+		const onCards = cs.filter((c) => !isPast(c));
 		await Promise.all([
 			syllabusFacts(onCards).then((f) => (facts.syllabus = f)),
 			...onCards.filter((c) => !gpaGrade(c)).map((c) => scoredAssignments(c.id).then((a) => facts.scored.set(String(c.id), a))),
@@ -100,7 +71,7 @@ export function dashboard(get: () => Settings): Feature {
 		paint();
 	};
 
-	const paint = () => {
+	const paintNow = () => {
 		const s = get();
 		const key = JSON.stringify([s.gpaScale, s.gpaLetters, s.gpaSources, s.cardGrades, s.cardTasks, s.cardTasksMax, s.hideCompleted, s.relativeDates, s.use24h, s.cardTasksPastDue, version]);
 		const now = Date.now();
@@ -109,16 +80,17 @@ export function dashboard(get: () => Settings): Feature {
 			if (!id) continue;
 			const hero = (card.querySelector(".ic-DashboardCard__header_hero") as HTMLElement | null)?.style.backgroundColor;
 			if (hero) card.style.setProperty("--kc-card", hero);
-			const fresh = card.getAttribute("data-kc-key") === key;
-			if (fresh && (!s.cardGrades || card.querySelector(".kc-grade")) && (!s.cardTasks || card.querySelector(".kc-tasks"))) continue;
+			// Up to date unless the settings or data changed, or React threw our bits away.
+			// (Not every card gets a badge, so "has a badge" can't be the test.)
+			const intact = (card.getAttribute("data-kc-badge") !== "1" || card.querySelector(".kc-grade")) && (!s.cardTasks || card.querySelector(".kc-tasks"));
+			if (card.getAttribute("data-kc-key") === key && intact) continue;
 			card.querySelectorAll(".kc-grade, .kc-tasks").forEach((n) => n.remove());
 			card.setAttribute("data-kc-key", key);
 
 			const course = courses.get(id);
-			if (s.cardGrades && course) {
-				const badge = gradeBadge(course, s, facts);
-				if (badge) card.querySelector(".ic-DashboardCard__header")?.append(badge);
-			}
+			const badge = s.cardGrades && course ? gradeBadge(course, s, facts) : null;
+			if (badge) card.querySelector(".ic-DashboardCard__header")?.append(badge);
+			card.setAttribute("data-kc-badge", badge ? "1" : "0");
 			if (s.cardTasks) {
 				const mine = planner.items
 					.filter((i) => courseOf(i) === id && TASK_TYPES.has(i.plannable_type))
@@ -130,6 +102,11 @@ export function dashboard(get: () => Settings): Feature {
 				card.append(taskList(mine, s, hero));
 			}
 		}
+	};
+
+	const paint = () => {
+		const box = document.querySelector(".ic-DashboardCard__box") ?? document.body;
+		keepFocus(box, paintNow);
 	};
 
 	const unsubscribe = planner.subscribe(() => {
@@ -145,7 +122,7 @@ export function dashboard(get: () => Settings): Feature {
 			stop();
 			unsubscribe();
 			document.querySelectorAll(".kc-grade, .kc-tasks").forEach((n) => n.remove());
-			document.querySelectorAll("[data-kc-key]").forEach((n) => n.removeAttribute("data-kc-key"));
+			document.querySelectorAll("[data-kc-key]").forEach((n) => (n.removeAttribute("data-kc-key"), n.removeAttribute("data-kc-badge")));
 		},
 		update: () => void load().catch(() => {}),
 	};

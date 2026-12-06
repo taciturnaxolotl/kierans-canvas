@@ -22,13 +22,44 @@ export const PALETTE_KEYS: { key: keyof Palette; label: string }[] = [
 	{ key: "sidebarText", label: "Sidebar text" },
 ];
 
-export type ThemePreset = { id: string; name: string; dark: boolean; palette: Palette };
+export type ThemePreset = { id: string; name: string; palette: Palette };
 
 export const THEME_PRESETS: ThemePreset[] = [
 	{
+		// Light and modern: white surfaces on cool gray, one confident blue.
+		id: "clean",
+		name: "Clean",
+		palette: {
+			background: "#f5f7fa",
+			surface: "#ffffff",
+			elevated: "#eef2f7",
+			text: "#1b2533",
+			textMuted: "#5f6b7a",
+			border: "#dde3eb",
+			link: "#2f5bc4",
+			sidebar: "#1c2e57",
+			sidebarText: "#dfe6f5",
+		},
+	},
+	{
+		// Clean's night twin: cool blue-black, soft blue accent.
+		id: "clean-dark",
+		name: "Clean Dark",
+		palette: {
+			background: "#0f141f",
+			surface: "#151b28",
+			elevated: "#1e2636",
+			text: "#e5e9f0",
+			textMuted: "#97a1b2",
+			border: "#283246",
+			link: "#7aa2f7",
+			sidebar: "#0b0f18",
+			sidebarText: "#c8d1e0",
+		},
+	},
+	{
 		id: "midnight",
 		name: "Midnight",
-		dark: true,
 		palette: {
 			background: "#14161b",
 			surface: "#1b1e24",
@@ -44,7 +75,6 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "oled",
 		name: "OLED",
-		dark: true,
 		palette: {
 			background: "#000000",
 			surface: "#0a0a0a",
@@ -60,7 +90,6 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "mocha",
 		name: "Catppuccin Mocha",
-		dark: true,
 		palette: {
 			background: "#1e1e2e",
 			surface: "#181825",
@@ -76,7 +105,6 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "rosepine",
 		name: "Rosé Pine",
-		dark: true,
 		palette: {
 			background: "#191724",
 			surface: "#1f1d2e",
@@ -92,7 +120,6 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "nord",
 		name: "Nord",
-		dark: true,
 		palette: {
 			background: "#2e3440",
 			surface: "#3b4252",
@@ -108,23 +135,21 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "gruvbox",
 		name: "Gruvbox",
-		dark: true,
 		palette: {
 			background: "#1d2021",
 			surface: "#282828",
-			elevated: "#3c3836",
+			elevated: "#32302f",
 			text: "#ebdbb2",
 			textMuted: "#a89984",
-			border: "#504945",
-			link: "#fabd2f",
-			sidebar: "#1d2021",
+			border: "#45403d",
+			link: "#83a598",
+			sidebar: "#171a1b",
 			sidebarText: "#d5c4a1",
 		},
 	},
 	{
 		id: "tokyonight",
 		name: "Tokyo Night",
-		dark: true,
 		palette: {
 			background: "#1a1b26",
 			surface: "#16161e",
@@ -140,7 +165,6 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "latte",
 		name: "Catppuccin Latte",
-		dark: false,
 		palette: {
 			background: "#eff1f5",
 			surface: "#ffffff",
@@ -156,33 +180,16 @@ export const THEME_PRESETS: ThemePreset[] = [
 	{
 		id: "paper",
 		name: "Paper",
-		dark: false,
 		palette: {
-			background: "#f4efe6",
-			surface: "#fbf8f2",
-			elevated: "#ebe4d6",
+			background: "#f6f1e7",
+			surface: "#fcfaf5",
+			elevated: "#efe8da",
 			text: "#2b2622",
 			textMuted: "#6f655b",
-			border: "#d9cfbf",
-			link: "#9c4221",
-			sidebar: "#2b2622",
-			sidebarText: "#f4efe6",
-		},
-	},
-	{
-		id: "solarized",
-		name: "Solarized Light",
-		dark: false,
-		palette: {
-			background: "#fdf6e3",
-			surface: "#fffbf0",
-			elevated: "#eee8d5",
-			text: "#073642",
-			textMuted: "#586e75",
-			border: "#ddd6c1",
-			link: "#268bd2",
-			sidebar: "#073642",
-			sidebarText: "#eee8d5",
+			border: "#e2d9c8",
+			link: "#a24d26",
+			sidebar: "#ebe3d3",
+			sidebarText: "#3a332c",
 		},
 	},
 ];
@@ -197,7 +204,6 @@ export const CARD_PALETTES: CardPalette[] = [
 	{ id: "earth", name: "Earth", colors: ["#7b5e3b", "#5f7a3a", "#a0522d", "#3f6b5c", "#8a6f2e", "#6d4c5a", "#4f6d7a", "#9a7b4f"] },
 	{ id: "ocean", name: "Ocean", colors: ["#03396c", "#005b96", "#0e7c86", "#2a9d8f", "#3d5a80", "#1d3557", "#457b9d", "#00838f"] },
 	{ id: "sunset", name: "Sunset", colors: ["#f94144", "#f3722c", "#f8961e", "#f9844a", "#e76f51", "#d1495b", "#c9184a", "#ff6d00"] },
-	{ id: "mono", name: "Mono", colors: ["#2d3b45", "#3c4b55", "#4b5a64", "#5a6973", "#2d3b45", "#3c4b55", "#4b5a64", "#5a6973"] },
 ];
 
 export const FONTS = [

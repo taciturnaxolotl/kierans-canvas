@@ -2,7 +2,7 @@ import { DEFAULTS, loadSettings, onSettingsChanged, saveSettings, type Settings 
 import { dashboard } from "./dashboard";
 import { path, ready, type Feature } from "./dom";
 import { gpaPage } from "./gpa";
-import { handleNative, type NativeRequest } from "./native";
+import { handleNative, isNativeRequest } from "./native";
 import { niceIcons } from "./niceicons";
 import { nativePdf } from "./pdf";
 import { startRecolor, stopRecolor } from "./recolor";
@@ -11,11 +11,20 @@ import { applyTheme, watchThemeTriggers } from "./theme";
 import { betterTodo } from "./todo";
 
 /**
- * Settings mirrored into this origin's localStorage, so the theme can be
- * applied synchronously at document_start, before Canvas paints white.
- * Its presence also records that this origin is a Canvas we have seen.
+ * The few settings first paint needs, mirrored into this origin's
+ * localStorage so the theme applies synchronously at document_start, before
+ * Canvas paints white. Only appearance: this storage is readable by any
+ * script on the page and outlives the extension, so nothing personal (GPA
+ * credits, grades) goes here. Its presence also marks a Canvas we have seen.
  */
 const BOOT_KEY = "kc:boot";
+const BOOT_FIELDS = ["themeMode", "palette", "scheduleStart", "scheduleEnd", "font", "removeLogo", "fullWidth", "condensedCards", "gradientCards", "hideFeedback", "cardGradesHover", "darkPdf", "niceCards"] as const;
+
+function writeBoot(s: Settings) {
+	try {
+		localStorage.setItem(BOOT_KEY, JSON.stringify(Object.fromEntries(BOOT_FIELDS.map((k) => [k, s[k]]))));
+	} catch {}
+}
 
 type FeatureDef = {
 	when: (s: Settings) => boolean;
@@ -62,7 +71,17 @@ function sync() {
 	for (const [name, def] of Object.entries(FEATURES)) {
 		const want = def.when(settings);
 		const current = running.get(name);
-		if (want && !current) running.set(name, Promise.resolve(def.start(get)));
+		if (want && !current) {
+			// A feature that fails to start is logged and forgotten, so the next sync can retry it.
+			const started = Promise.resolve()
+				.then(() => def.start(get))
+				.catch((e) => {
+					console.warn(`[kierans-canvas] ${name} failed to start`, e);
+					if (running.get(name) === started) running.delete(name);
+					return { stop() {} } satisfies Feature;
+				});
+			running.set(name, started);
+		}
 		else if (!want && current) {
 			running.delete(name);
 			void current.then((f) => f.stop());
@@ -80,7 +99,21 @@ async function main() {
 		applyTheme(settings);
 	}
 
-	settings = await loadSettings();
+	// Listen before loading: a change that lands mid-load is kept and replayed
+	// over whatever the (possibly older) load returns.
+	let started = false;
+	let early: Partial<Settings> = {};
+	onSettingsChanged((patch) => {
+		settings = { ...settings, ...patch };
+		if (!started) {
+			early = { ...early, ...patch };
+			return;
+		}
+		writeBoot(settings);
+		sync();
+	});
+
+	settings = { ...(await loadSettings()), ...early };
 	await ready();
 
 	if (isFrame ? !boot : !isCanvas()) {
@@ -91,14 +124,10 @@ async function main() {
 	}
 
 	injectStyle();
-	localStorage.setItem(BOOT_KEY, JSON.stringify(settings));
+	settings = { ...settings, ...early };
+	writeBoot(settings);
+	started = true;
 	sync();
-
-	onSettingsChanged((patch) => {
-		settings = { ...settings, ...patch };
-		localStorage.setItem(BOOT_KEY, JSON.stringify(settings));
-		sync();
-	});
 	watchThemeTriggers(get, sync);
 
 	if (process.env.KC_DEV && !isFrame) {
@@ -111,15 +140,11 @@ async function main() {
 	}
 
 	if (!isFrame) {
-		chrome.runtime.onMessage.addListener((msg: NativeRequest | { kc: "ping" }, _sender, reply) => {
-			if (msg?.kc === "ping") {
-				reply({ canvas: true, origin: location.origin });
-				return;
-			}
-			if (typeof msg?.kc === "string" && msg.kc.startsWith("native:")) {
-				handleNative(msg as NativeRequest).then(reply, (e) => reply({ error: String(e) }));
-				return true;
-			}
+		chrome.runtime.onMessage.addListener((msg: unknown, sender, reply) => {
+			// Only our own popup, and only well-formed requests: these become account writes.
+			if (sender.id !== chrome.runtime.id || !isNativeRequest(msg)) return;
+			handleNative(msg).then(reply, (e) => reply({ error: String(e) }));
+			return true;
 		});
 	}
 }

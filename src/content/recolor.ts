@@ -1,13 +1,16 @@
-import { chroma, luminance, parseColor, type RGBA } from "../shared/color";
+import { chroma, liftForDark, luminance, parseColor, toHex, type RGBA } from "../shared/color";
 
 /**
  * Canvas has thousands of hardcoded grays spread across compiled Sass and
  * InstUI's hashed emotion classes. Instead of chasing selectors, we read what
  * each element actually paints and tag the neutral ones with a role:
  *
+ *   bg-p                 white areas the size of the page: page background
  *   bg-s / bg-e / bg-b   white, light gray, mid gray backgrounds
  *   fg-t / fg-m          near-black and gray text
  *   fg-l                 dark blue text, which in Canvas means link-ish
+ *   fg-c                 other colored text too dark to read on a dark page
+ *                        (code, error red, success green): lifted, hue kept
  *   bd                   light gray borders
  *   ink                  saturated light backgrounds (highlights) that need dark text
  *
@@ -29,14 +32,27 @@ function isCanvasBlue(c: RGBA): boolean {
 	return CANVAS_BLUES.some((b) => Math.abs(b.r - c.r) + Math.abs(b.g - c.g) + Math.abs(b.b - c.b) < 40);
 }
 
-function classify(el: Element, cs: CSSStyleDeclaration): string {
+const darkPage = () => document.documentElement.getAttribute("data-kc-theme") === "dark";
+
+function isPageSized(el: Element): boolean {
+	const { clientWidth: w, clientHeight: h } = el as HTMLElement;
+	return w > innerWidth * 0.45 && h > innerHeight * 0.45;
+}
+
+type Reading = { roles: string; fg?: string };
+
+/** Pure read: what role(s) an element plays, from the colors it paints. */
+function classify(el: Element, cs: CSSStyleDeclaration): Reading {
 	const roles: string[] = [];
+	let fgOut: string | undefined;
 
 	const bg = parseColor(cs.backgroundColor);
 	if (bg && bg.a >= 0.5) {
 		const L = luminance(bg);
 		if (chroma(bg) < GRAY) {
-			if (L >= 0.9) roles.push("bg-s");
+			// Canvas paints whole page regions white. As "surfaces" they become
+			// islands against the page color, so treat anything page-sized as page.
+			if (L >= 0.9) roles.push(isPageSized(el) ? "bg-p" : "bg-s");
 			else if (L >= 0.72) roles.push("bg-e");
 			else if (L >= 0.45) roles.push("bg-b");
 		} else if (L > 0.55) roles.push("ink");
@@ -49,7 +65,11 @@ function classify(el: Element, cs: CSSStyleDeclaration): string {
 			if (L < 0.07) roles.push("fg-t");
 			else if (L < 0.35) roles.push("fg-m");
 		} else if (isCanvasBlue(fg)) roles.push("fg-l");
-		else if (L < 0.08) roles.push("fg-t");
+		else if (L < 0.08 && chroma(fg) < 0.3) roles.push("fg-t");
+		else if (darkPage() && L < 0.18) {
+			roles.push("fg-c");
+			fgOut = toHex(liftForDark(fg));
+		}
 	}
 
 	for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
@@ -60,29 +80,33 @@ function classify(el: Element, cs: CSSStyleDeclaration): string {
 			break;
 		}
 	}
-	return roles.join(" ");
+	return { roles: roles.join(" "), fg: fgOut };
 }
 
 const CHUNK = 400;
 
-/** Tags `root` and its subtree. Reads in chunks, then writes, so we never thrash layout. */
-function scan(root: Element, refresh = false) {
-	const pending: [Element, string][] = [];
-	const flush = () => {
-		for (const [el, roles] of pending) {
-			if (roles) el.setAttribute(ATTR, roles);
-			else el.removeAttribute(ATTR);
-		}
-		// Let the new colors land while transitions are still frozen, or
-		// unfreezing would animate from Canvas's white to our palette.
-		for (const [el] of pending) {
-			if (!el.hasAttribute(STILL)) continue;
-			void getComputedStyle(el).backgroundColor;
-			el.removeAttribute(STILL);
-		}
-		pending.length = 0;
-	};
+/**
+ * Applies readings. Elements with no role still get an empty `data-kc`, so
+ * "already read" is a cheap attribute check and they are not read again.
+ */
+function apply(readings: [Element, Reading][]) {
+	for (const [el, { roles, fg }] of readings) {
+		el.setAttribute(ATTR, roles);
+		if (fg) (el as HTMLElement).style.setProperty("--kc-fg", fg);
+	}
+	// Let the new colors land while transitions are still frozen, or
+	// unfreezing would animate from Canvas's white to our palette.
+	for (const [el] of readings) {
+		if (!el.hasAttribute(STILL)) continue;
+		void getComputedStyle(el).backgroundColor;
+		el.removeAttribute(STILL);
+	}
+}
 
+/** Tags `root` and its unread subtree. All reads happen before any writes, chunk by chunk. */
+function scan(root: Element) {
+	const readings: [Element, Reading][] = [];
+	const moving: Element[] = [];
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
 		acceptNode(node) {
 			const el = node as Element;
@@ -93,34 +117,47 @@ function scan(root: Element, refresh = false) {
 
 	let el: Element | null = SKIP.has(root.tagName) || root.matches(SKIP_SELECTOR) ? null : root;
 	while (el) {
-		if (refresh || !el.hasAttribute(ATTR)) {
-			const roles = classify(el, settledStyle(el, refresh));
-			pending.push([el, roles]);
-			if (roles.includes("ink")) {
+		if (!el.hasAttribute(ATTR)) {
+			// Mid-animation colors lie; those are read again once frozen (below).
+			if (el.getAnimations().length) moving.push(el);
+			const reading = classify(el, getComputedStyle(el));
+			readings.push([el, reading]);
+			if (reading.roles.includes("ink")) {
 				const next = skipSubtree(walker, el);
-				if (pending.length >= CHUNK) flush();
+				if (readings.length >= CHUNK) apply(readings.splice(0));
 				el = next;
 				continue;
 			}
 		}
-		if (pending.length >= CHUNK) flush();
+		if (readings.length >= CHUNK) apply(readings.splice(0));
 		el = walker.nextNode() as Element | null;
 	}
-	flush();
+	apply(readings);
+	if (moving.length) reread(moving);
+}
+
+/**
+ * Reads elements again from scratch: Canvas changed their classes or
+ * styles, or they were caught mid-animation. Only these elements, never
+ * their subtrees; batched as write (unstyle, freeze), read all, write all.
+ */
+function reread(els: Element[]) {
+	const live = els.filter((el) => el.isConnected && !el.closest(SKIP_SELECTOR));
+	for (const el of live) {
+		el.setAttribute(STILL, "");
+		el.removeAttribute(ATTR);
+		(el as HTMLElement).style?.removeProperty("--kc-fg");
+	}
+	apply(live.map((el) => [el, classify(el, getComputedStyle(el))]));
 }
 
 /**
  * A color read mid-transition is a lie, and Canvas fades its nav items and
  * buttons. Anything moving, or about to move because we are peeling off our
  * own restyle, gets its transitions frozen (styles.css) so we read where it
- * will come to rest. flush() thaws it.
+ * will come to rest. apply() thaws it.
  */
 const STILL = "data-kc-still";
-function settledStyle(el: Element, refresh: boolean): CSSStyleDeclaration {
-	if (refresh || el.getAnimations().length) el.setAttribute(STILL, "");
-	if (refresh) el.removeAttribute(ATTR);
-	return getComputedStyle(el);
-}
 
 function skipSubtree(walker: TreeWalker, el: Element): Element | null {
 	walker.currentNode = el;
@@ -134,19 +171,27 @@ function skipSubtree(walker: TreeWalker, el: Element): Element | null {
 }
 
 let observer: MutationObserver | null = null;
+let headObserver: MutationObserver | null = null;
 
 export function startRecolor() {
 	if (observer || !document.body) return;
 	scan(document.body);
 
+	// Elements added recently, in case styles for them arrive after them.
+	let recent: { at: number; el: Element }[] = [{ at: performance.now(), el: document.body }];
 	const added = new Set<Element>();
 	const changed = new Set<Element>();
 	let queued = false;
+	// We only ever write while this observer is disconnected, so our own
+	// attribute and inline-style changes never come back around as mutations.
 	const run = () => {
 		queued = false;
 		observer!.disconnect();
 		for (const el of added) if (el.isConnected) scan(el);
-		for (const el of changed) if (el.isConnected && !added.has(el)) scan(el, true);
+		const now = performance.now();
+		recent = recent.filter((r) => now - r.at < 2000 && r.el.isConnected);
+		for (const el of added) recent.push({ at: now, el });
+		reread([...changed].filter((el) => !added.has(el)));
 		added.clear();
 		changed.clear();
 		observe();
@@ -163,9 +208,30 @@ export function startRecolor() {
 	});
 	const observe = () => observer!.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
 	observe();
+
+	// InstUI injects its CSS into <head> after the elements it styles exist,
+	// so a freshly added element can be read before it has its real colors.
+	// When new styles land, read the recent arrivals again, once things settle.
+	let restyle: ReturnType<typeof setTimeout> | undefined;
+	headObserver = new MutationObserver(() => {
+		clearTimeout(restyle);
+		restyle = setTimeout(() => {
+			const now = performance.now();
+			recent = recent.filter((r) => now - r.at < 2500 && r.el.isConnected);
+			if (!observer || !recent.length) return;
+			observer.disconnect();
+			const els = recent.flatMap((r) => [r.el, ...r.el.querySelectorAll(`[${ATTR}]`)]);
+			recent = [];
+			reread(els);
+			observe();
+		}, 250);
+	});
+	headObserver.observe(document.head, { childList: true });
 }
 
 export function stopRecolor() {
 	observer?.disconnect();
 	observer = null;
+	headObserver?.disconnect();
+	headObserver = null;
 }

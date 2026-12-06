@@ -50,11 +50,27 @@ export function mix(a: RGBA, b: RGBA, t: number): RGBA {
 	};
 }
 
-/** Black or white, whichever reads better on the given background. */
+/**
+ * Black or white, whichever has more contrast on the given background. The
+ * two tie at a luminance of about 0.18, far darker than the midpoint feels.
+ */
 export function readableOn(bg: string): string {
 	const c = parseHex(bg);
 	if (!c) return "#000000";
-	return luminance(c) > 0.4 ? "#000000" : "#ffffff";
+	const L = luminance(c);
+	return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#000000" : "#ffffff";
+}
+
+/** Mixes a color toward white until it reads on a dark background. */
+export function liftForDark(c: RGBA, minLuminance = 0.3): RGBA {
+	const white: RGBA = { r: 255, g: 255, b: 255, a: c.a };
+	let t = 0;
+	let out = c;
+	while (luminance(out) < minLuminance && t < 1) {
+		t += 0.05;
+		out = mix(c, white, t);
+	}
+	return out;
 }
 
 export function isDarkHex(hex: string): boolean {

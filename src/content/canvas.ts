@@ -47,27 +47,38 @@ export async function send(method: "PUT" | "POST" | "DELETE", path: string, body
 	return res.status === 204 ? null : res.json();
 }
 
+function store(k: string, value: unknown) {
+	try {
+		sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), value }));
+	} catch {
+		// Quota or private mode: the data is still good, just not cached.
+	}
+}
+
 /**
  * Stale-while-revalidate over sessionStorage: paint instantly from the last
  * answer, then refresh. Dashboards feel slow when grades pop in late.
+ * `onFresh` may return false to reject a refresh that lost a race with a
+ * write; it is then neither applied nor cached.
  */
-export async function cached<T>(key: string, maxAgeMs: number, load: () => Promise<T>, onFresh?: (v: T) => void): Promise<T> {
+export async function cached<T>(key: string, maxAgeMs: number, load: () => Promise<T>, onFresh?: (v: T) => boolean | void): Promise<T> {
 	const k = `kc:cache:${key}`;
-	const raw = sessionStorage.getItem(k);
-	if (raw) {
-		const { at, value } = JSON.parse(raw) as { at: number; value: T };
-		if (Date.now() - at > maxAgeMs) {
+	let hit: { at: number; value: T } | null = null;
+	try {
+		hit = JSON.parse(sessionStorage.getItem(k) ?? "null");
+	} catch {}
+	if (hit) {
+		if (Date.now() - hit.at > maxAgeMs) {
 			load()
 				.then((v) => {
-					sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), value: v }));
-					onFresh?.(v);
+					if (onFresh?.(v) !== false) store(k, v);
 				})
 				.catch(() => {});
 		}
-		return value;
+		return hit.value;
 	}
 	const value = await load();
-	sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), value }));
+	store(k, value);
 	return value;
 }
 
