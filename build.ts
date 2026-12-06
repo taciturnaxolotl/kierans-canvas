@@ -41,6 +41,13 @@ function manifest(browser: Browser) {
 				// The rich content editor is an about:blank frame; theme it too.
 				match_about_blank: true,
 			},
+			{
+				// Only the hand-off from a Canvadocs preview to the browser's PDF viewer.
+				matches: ["https://canvadocs.instructure.com/1/sessions/*", "https://*.canvadocs.instructure.com/1/sessions/*"],
+				js: ["canvadocs.js"],
+				run_at: "document_start",
+				all_frames: true,
+			},
 		],
 		// Chrome runs it as a service worker; Firefox as an event page.
 		background: browser === "firefox" ? { scripts: ["background.js"] } : { service_worker: "background.js" },
@@ -57,7 +64,7 @@ async function build(browser: Browser) {
 	await rm(out, { recursive: true, force: true });
 	await mkdir(out, { recursive: true });
 	const res = await Bun.build({
-		entrypoints: ["src/content/index.ts", "src/popup/popup.ts", "src/background.ts"],
+		entrypoints: ["src/content/index.ts", "src/popup/popup.ts", "src/background.ts", "src/canvadocs.ts"],
 		outdir: out,
 		naming: "[name].[ext]",
 		target: "browser",

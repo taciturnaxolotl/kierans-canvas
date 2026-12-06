@@ -15,13 +15,33 @@ function sessionOf(src: string): DocSession | null {
 	}
 }
 
-async function pdfUrl(fileId: number): Promise<string | null> {
+/**
+ * Where the browser's viewer reads a file from; returns a taker for fresh
+ * links, null while none is ready. A real PDF comes straight from Canvas's
+ * file store under its own name, and those links work once each, so a spare
+ * is kept on hand. Anything else (slides, documents, sheets) is the PDF
+ * Canvadocs already converted it to, reached through Canvas's own preview
+ * link (see canvadocs.ts), which is good for any number of loads.
+ */
+async function nativeSource(fileId: number, preview: string, onSpare: (url: string) => void): Promise<() => string | null> {
 	const file = await get<{ "content-type": string }>(`/api/v1/files/${fileId}`);
-	if (file["content-type"] !== "application/pdf") return null;
-	// A signed link to Canvas's file store. Unlike /download, it is served
-	// inline, so the browser opens it in its own PDF viewer.
-	const { public_url } = await get<{ public_url: string }>(`/api/v1/files/${fileId}/public_url`);
-	return public_url;
+	if (file["content-type"] !== "application/pdf") {
+		const url = `${preview}#kc-native`;
+		onSpare(url);
+		return () => url;
+	}
+	const publicUrl = async () => (await get<{ public_url: string }>(`/api/v1/files/${fileId}/public_url`)).public_url;
+	let spare: string | null = await publicUrl();
+	onSpare(spare);
+	return () => {
+		const used = spare;
+		spare = null;
+		if (used)
+			publicUrl()
+				.then((next) => onSpare((spare = next)))
+				.catch(() => {});
+		return used;
+	};
 }
 
 /**
@@ -34,13 +54,15 @@ export function nativePdf(): Feature {
 
 	const swap = async (frame: HTMLIFrameElement) => {
 		frame.setAttribute("data-kc-pdf", "pending");
-		const session = sessionOf(frame.getAttribute("src") ?? "");
+		const original = frame.getAttribute("src") ?? "";
+		const session = sessionOf(original);
 		if (!session?.attachment_id || session.submission_id || session.enable_annotations) return;
-		const url = await pdfUrl(session.attachment_id).catch(() => null);
-		if (!url || !frame.isConnected) return;
+		const link = h("a", { target: "_blank", rel: "noopener" }, "Open in new tab");
+		const take = await nativeSource(session.attachment_id, original, (url) => (link.href = url)).catch(() => null);
+		const first = take?.();
+		if (!take || !first || !frame.isConnected) return;
 
-		const original = frame.getAttribute("src")!;
-		frame.src = url;
+		frame.src = first;
 		frame.classList.add("kc-pdf-frame");
 		frame.setAttribute("data-kc-pdf", "native");
 
@@ -48,11 +70,17 @@ export function nativePdf(): Feature {
 		toggle.addEventListener("click", (e) => {
 			e.preventDefault();
 			const native = frame.getAttribute("data-kc-pdf") === "native";
-			frame.src = native ? original : url;
+			const next = native ? original : take();
+			if (!next) return;
+			frame.src = next;
 			frame.setAttribute("data-kc-pdf", native ? "canvas" : "native");
 			toggle.textContent = native ? "Use browser viewer" : "Use Canvas viewer";
 		});
-		const bar = h("div", { class: "kc-pdf-bar" }, h("a", { href: url, target: "_blank", rel: "noopener" }, "Open in new tab"), toggle);
+		// The link's href is the spare; following it spends it.
+		link.addEventListener("click", (e) => {
+			if (!take()) e.preventDefault();
+		});
+		const bar = h("div", { class: "kc-pdf-bar" }, link, toggle);
 		const anchor = frame.closest("#doc_preview") ?? frame;
 		anchor.before(bar);
 		swapped.set(frame, { src: original, bar });
