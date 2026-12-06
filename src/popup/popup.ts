@@ -170,13 +170,12 @@ function themeSection(): El {
 
 	return section(
 		"Theme",
-		s.themeMode === "off" ? h("p", { class: "hint" }, "Pick a theme to turn it on, or set when it applies up top.") : null,
 		schedule || null,
 		presets,
 		custom,
 		font,
 		toggle("removeLogo", "Hide sidebar logo"),
-		toggle("niceIcons", "Cleaner icons", { hint: "Lucide icons in the sidebar and on course cards" }),
+		toggle("niceIcons", "Replace Canvas icons"),
 	);
 }
 
@@ -196,7 +195,7 @@ function dashboardSection(): El {
 		toggle("hideCompleted", "Hide submitted work", { sub: true, show: s.cardTasks }),
 		toggle("relativeDates", "Relative due dates", { sub: true, show: s.cardTasks }),
 		toggle("use24h", "24 hour time", { sub: true, show: s.cardTasks && !s.relativeDates }),
-		toggle("niceCards", "Refined course cards"),
+		toggle("niceCards", "Restyle course cards"),
 		toggle("condensedCards", "Condensed cards"),
 		toggle("gradientCards", "Gradient card headers"),
 		toggle("fullWidth", "Full width layout"),
@@ -217,16 +216,16 @@ function dashboardSection(): El {
 				].map(([v, label]) => h("option", { value: String(v), selected: s.overdueDays === v }, String(label))),
 			),
 		),
-		toggle("confetti", "Confetti when you finish a task", { hint: "Off if Canvas's own celebrations are off" }),
-		toggle("betterTodo", "Better To Do list", { hint: "Grouped by due date, with check-offs and custom tasks saved to Canvas's planner" }),
+		toggle("confetti", "Confetti when you finish a task"),
+		toggle("betterTodo", "Replace the To Do sidebar"),
 	);
 }
 
 function gradesSection(): El {
 	return section(
 		"Grades",
-		toggle("gpa", "GPA calculator", { hint: "Term history, credits, and your grade scale, all on Canvas's Grades page" }),
-		toggle("whatIf", "Goals and what-ifs", { hint: "On each course's grades: what you need for a letter, and where you'd land" }),
+		toggle("gpa", "GPA calculator", { hint: "On the Grades page" }),
+		toggle("whatIf", "What-if calculator", { hint: "On each course's Grades page" }),
 		s.gpa && native ? h("p", {}, h("a", { href: `${native.origin}/grades`, target: "_blank" }, "Open Grades")) : null,
 	);
 }
@@ -234,7 +233,7 @@ function gradesSection(): El {
 function filesSection(): El {
 	return section(
 		"Files",
-		toggle("nativePdf", "Open PDFs in the browser's viewer", { hint: "Search, select text, zoom, print. Annotated submissions keep Canvas's viewer." }),
+		toggle("nativePdf", "Open PDFs in the browser's viewer"),
 		toggle("darkPdf", "Dark PDFs when themed dark"),
 	);
 }
@@ -274,12 +273,12 @@ const FLAG_LABELS: [NativeFlag, string][] = [
 
 function canvasSection(): El {
 	if (!native) {
-		return section("Canvas", h("p", { class: "notice" }, "Open a Canvas tab to change card colors and Canvas's own accessibility settings from here."));
+		return section("Canvas", h("p", { class: "notice" }, "Open a Canvas tab to change these."));
 	}
 	const n = native;
 	return section(
 		"Canvas",
-		h("p", { class: "hint" }, "These are Canvas's own settings, saved to your account and synced to the mobile app."),
+		h("p", { class: "hint" }, "Saved to your Canvas account."),
 		h("p", { class: "row" }, "Recolor dashboard courses"),
 		h(
 			"div",

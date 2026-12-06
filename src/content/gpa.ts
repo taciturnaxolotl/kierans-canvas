@@ -85,7 +85,7 @@ function scaleEditor(s: Settings): HTMLElement {
 			h(
 				"p",
 				{ class: "kc-gpa-note" },
-				"Points are your school's. Cutoffs here are a fallback: each course uses its own from Canvas or its syllabus when it has them.",
+				"Default cutoffs apply only to courses without their own.",
 			),
 			h(
 				"div",
@@ -379,11 +379,6 @@ export async function gpaPage(get: () => Settings): Promise<Feature> {
 				h("span", {}, "Work outside Canvas (transfer, earlier schools)"),
 				prior("gpaPriorGpa", "GPA", "0.01"),
 				prior("gpaPriorCredits", "Credits", "1"),
-			),
-			h(
-				"p",
-				{ class: "kc-gpa-note" },
-				"Credits and grade cutoffs come from each syllabus when it says, and are yours to correct. Finished courses use Canvas's final score; set a grade to match your transcript when they differ. Nothing leaves your browser.",
 			),
 		);
 	};

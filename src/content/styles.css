@@ -135,7 +135,6 @@ html[data-kc-theme] body .header-bar {
 #grades_summary td.details { min-width: 0 !important; }
 #grades_summary td.title { min-width: 0 !important; }
 #grades_summary :is(th, td) { padding-inline: 0.45rem !important; }
-#grades_summary thead th, #grades_summary thead th :is(a, button, span) { letter-spacing: 0 !important; }
 
 html[data-kc-theme] body table.ic-Table {
 	border-collapse: separate !important;
@@ -157,10 +156,7 @@ html[data-kc-theme] body table.ic-Table thead th {
 html[data-kc-theme] body table.ic-Table thead th,
 html[data-kc-theme] body table.ic-Table thead th :is(a, button, span) {
 	color: var(--kc-text-muted) !important;
-	font-size: 0.75rem !important;
 	font-weight: 600 !important;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 html[data-kc-theme] body table.ic-Table tbody tr {
 	background-color: transparent !important;
@@ -282,12 +278,8 @@ html[data-kc-nice-cards] .ic-DashboardCard {
 	overflow: hidden;
 	border: 1px solid var(--kc-border, rgb(0 0 0 / 0.08)) !important;
 	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px rgb(0 0 0 / 0.06) !important;
-	transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
-html[data-kc-nice-cards] .ic-DashboardCard:hover {
-	transform: translateY(-2px);
-	box-shadow: 0 2px 4px rgb(0 0 0 / 0.06), 0 10px 26px rgb(0 0 0 / 0.1) !important;
-}
+
 /* Canvas pins the dashboard title while scrolling; let it scroll away with the page. */
 html[data-kc-nice-cards] #dashboard_header_container { position: static !important; }
 
@@ -318,8 +310,7 @@ html[data-kc-nice-cards] .ic-DashboardCard__header-button {
 	height: 2rem !important;
 	padding: 0 !important;
 	border-radius: 8px !important;
-	background: rgb(0 0 0 / 0.32) !important;
-	backdrop-filter: blur(6px);
+	background: rgb(0 0 0 / 0.4) !important;
 	color: #fff !important;
 	opacity: 0.85;
 	transition: opacity 0.15s, background-color 0.15s;
@@ -404,8 +395,7 @@ html[data-kc-nice-cards] .kc-tasks h3 { margin-top: 0.55rem; font-size: 0.75rem;
 	line-height: 1.5;
 	letter-spacing: 0.01em;
 	color: #fff;
-	background: rgb(0 0 0 / 0.55);
-	backdrop-filter: blur(6px);
+	background: rgb(0 0 0 / 0.62);
 	font-variant-numeric: tabular-nums;
 	pointer-events: none;
 	transition: opacity 0.15s;
@@ -719,8 +709,6 @@ a.kc-item-title:focus-visible { outline: none; }
 .kc-todo-add:hover, .kc-btn:hover {
 	background: color-mix(in srgb, var(--kc-t-text) 7%, var(--kc-t-raised));
 	border-color: color-mix(in srgb, var(--kc-t-text) 18%, var(--kc-t-border));
-	transform: translateY(-1px);
-	box-shadow: 0 3px 0 var(--kc-t-border);
 }
 .kc-todo-add:active, .kc-btn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--kc-t-border); }
 .kc-todo-add:focus-visible, .kc-btn:focus-visible { outline: 2px solid var(--kc-t-accent); outline-offset: 2px; }
@@ -735,7 +723,6 @@ a.kc-item-title:focus-visible { outline: none; }
 	background: var(--kc-t-accent);
 	border-color: var(--kc-t-accent);
 	filter: brightness(1.08);
-	box-shadow: 0 3px 0 color-mix(in srgb, var(--kc-t-accent) 60%, black);
 }
 .kc-todo-tabs button:not([aria-pressed="true"]):hover { color: var(--kc-t-text); background: color-mix(in srgb, var(--kc-t-surface) 55%, transparent); }
 .kc-todo-tabs button { transition: background-color 0.15s, color 0.15s; }
@@ -753,9 +740,8 @@ a.kc-item-title:focus-visible { outline: none; }
 	color: var(--kc-t-text);
 	box-shadow: 0 24px 64px rgb(0 0 0 / 0.28), 0 4px 12px rgb(0 0 0 / 0.1);
 }
-.kc-todo-dialog[open] { animation: kc-dialog-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-.kc-todo-dialog::backdrop { background: rgb(10 12 18 / 0.45); backdrop-filter: blur(2px); animation: kc-fade-in 160ms ease-out; }
-@keyframes kc-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+.kc-todo-dialog[open] { animation: kc-fade-in 120ms ease-out; }
+.kc-todo-dialog::backdrop { background: rgb(10 12 18 / 0.45); animation: kc-fade-in 120ms ease-out; }
 @keyframes kc-fade-in { from { opacity: 0; } }
 .kc-todo-form { display: grid; gap: 0.65rem; padding: 1.25rem; }
 .kc-todo-form h2 { margin: 0 0 0.15rem !important; font-size: 1.2rem !important; font-weight: 700 !important; color: inherit !important; border: 0 !important; }
@@ -981,7 +967,6 @@ html[data-kc-theme="dark"] .kc-preview-course { color: color-mix(in oklab, var(-
 		animation-delay: 0ms !important;
 		transition-duration: 0.01ms !important;
 	}
-	html[data-kc-nice-cards] .ic-DashboardCard:hover { transform: none; }
 }
 
 .kc-link-button { padding: 0; border: 0; background: none; color: var(--kc-link, var(--ic-link-color, #0374b5)); font: inherit; cursor: pointer; }

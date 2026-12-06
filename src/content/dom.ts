@@ -25,19 +25,20 @@ export function ready(): Promise<void> {
  * Runs `fn` after any DOM change, at most once a frame. For idempotent
  * "make sure our bits are there" passes, since React may wipe them on rerender.
  */
-export function onMutate(fn: () => void): () => void {
+export function onMutate(fn: () => void, label = "onMutate"): () => void {
 	let queued = false;
+	const run = () => devTimed(label, fn);
 	const mo = new MutationObserver(() => {
 		if (queued) return;
 		queued = true;
 		requestAnimationFrame(() => {
 			queued = false;
 			mo.disconnect();
-			fn();
+			run();
 			mo.observe(document.documentElement, { childList: true, subtree: true });
 		});
 	});
-	fn();
+	run();
 	mo.observe(document.documentElement, { childList: true, subtree: true });
 	return () => mo.disconnect();
 }
@@ -55,3 +56,22 @@ export function keepFocus(scope: Element, render: () => void) {
 }
 
 export const path = () => location.pathname.replace(/\/+$/, "") || "/";
+
+/** Dev builds: adds a call's main-thread time to `data-kc-cost` for the test harness. */
+export function devTimed<T>(label: string, fn: () => T): T {
+	if (process.env.KC_DEV) {
+		const t = performance.now();
+		try {
+			return fn();
+		} finally {
+			const html = document.documentElement;
+			const spent = performance.now() - t;
+			const prev = JSON.parse(html.getAttribute("data-kc-cost") ?? "{}");
+			prev[label] = Math.round(((prev[label] ?? 0) + spent) * 10) / 10;
+			prev[`${label}#`] = (prev[`${label}#`] ?? 0) + 1;
+			prev.max = Math.max(prev.max ?? 0, Math.round(spent * 10) / 10);
+			html.setAttribute("data-kc-cost", JSON.stringify(prev));
+		}
+	}
+	return fn();
+}

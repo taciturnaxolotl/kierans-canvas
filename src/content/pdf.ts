@@ -60,7 +60,7 @@ export function nativePdf(): Feature {
 
 	const stop = onMutate(() => {
 		for (const f of document.querySelectorAll<HTMLIFrameElement>("iframe[src*='canvadoc_session']:not([data-kc-pdf])")) void swap(f);
-	});
+	}, "pdf");
 
 	return {
 		stop() {

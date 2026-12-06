@@ -1,3 +1,4 @@
+import { devTimed } from "./dom";
 import { chroma, liftForDark, luminance, parseColor, toHex, type RGBA } from "../shared/color";
 
 /**
@@ -177,28 +178,10 @@ function skipSubtree(walker: TreeWalker, el: Element): Element | null {
 let observer: MutationObserver | null = null;
 let headObserver: MutationObserver | null = null;
 
-/** Dev builds: total main-thread time spent recoloring, readable by the test harness. */
-function timed<T>(label: string, fn: () => T): T {
-	if (process.env.KC_DEV) {
-		const t = performance.now();
-		try {
-			return fn();
-		} finally {
-			const html = document.documentElement;
-			const spent = performance.now() - t;
-			const prev = JSON.parse(html.getAttribute("data-kc-cost") ?? "{}");
-			prev[label] = Math.round(((prev[label] ?? 0) + spent) * 10) / 10;
-			prev[`${label}#`] = (prev[`${label}#`] ?? 0) + 1;
-			prev.max = Math.max(prev.max ?? 0, Math.round(spent * 10) / 10);
-			html.setAttribute("data-kc-cost", JSON.stringify(prev));
-		}
-	}
-	return fn();
-}
 
 export function startRecolor() {
 	if (observer || !document.body) return;
-	timed("initial", () => scan(document.body));
+	devTimed("initial", () => scan(document.body));
 
 	// Elements added recently, in case styles for them arrive after them.
 	let recent: { at: number; el: Element }[] = [{ at: performance.now(), el: document.body }];
@@ -207,7 +190,7 @@ export function startRecolor() {
 	let queued = false;
 	// We only ever write while this observer is disconnected, so our own
 	// attribute and inline-style changes never come back around as mutations.
-	const run = () => timed("mutations", runNow);
+	const run = () => devTimed("mutations", runNow);
 	const runNow = () => {
 		queued = false;
 		observer!.disconnect();
@@ -253,7 +236,7 @@ export function startRecolor() {
 			recent = [];
 			// Role-less elements carry none of our styling, so they can be read as
 			// they are, all reads and no writes, and only the ones that changed written.
-			timed("late-styles", () => apply(els.map((el) => [el, classify(el, getComputedStyle(el))] as [Element, Reading]).filter(([, r]) => r.roles)));
+			devTimed("late-styles", () => apply(els.map((el) => [el, classify(el, getComputedStyle(el))] as [Element, Reading]).filter(([, r]) => r.roles)));
 			observe();
 		}, 250);
 	});

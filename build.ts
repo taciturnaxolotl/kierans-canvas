@@ -61,7 +61,8 @@ async function build(browser: Browser) {
 		naming: "[name].[ext]",
 		target: "browser",
 		format: "iife",
-		minify: false,
+		// Release builds are minified: less to download and parse in every Canvas tab.
+		minify: !DEV,
 		sourcemap: "none",
 		define: { "process.env.KC_DEV": JSON.stringify(DEV ? "1" : "") },
 	});

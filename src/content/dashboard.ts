@@ -17,7 +17,7 @@ function gradeBadge(course: Course, s: Settings, facts: Facts): HTMLElement | nu
 	if (r.grade?.score == null && !r.letter) return null;
 	const step = gradeFor({ score: r.grade?.score ?? null, letter: r.letter, credits: 1, cutoffs: r.cutoffs }, s.gpaScale);
 	const pct = r.grade?.score != null ? `${Math.round(r.grade.score * 100) / 100}%` : null;
-	return h("span", { class: "kc-grade" }, step?.letter ?? pct ?? "", step && pct ? h("small", {}, pct) : null);
+	return h("span", { class: "kc-grade kc-keep" }, step?.letter ?? pct ?? "", step && pct ? h("small", {}, pct) : null);
 }
 
 function taskList(items: PlannerItem[], s: Settings, color: string | undefined): HTMLElement {
@@ -38,7 +38,7 @@ function taskList(items: PlannerItem[], s: Settings, color: string | undefined):
 	}
 	return h(
 		"div",
-		{ class: "kc-tasks", style: color ? `--kc-course:${color}` : undefined },
+		{ class: "kc-tasks kc-keep", style: color ? `--kc-course:${color}` : undefined },
 		h("h3", {}, "Due"),
 		items.length ? list : h("p", { class: "kc-tasks-empty" }, "Nothing due"),
 	);
@@ -115,7 +115,7 @@ export function dashboard(get: () => Settings): Feature {
 	});
 	const stop = onMutate(() => {
 		if (document.querySelector(".ic-DashboardCard")) paint();
-	});
+	}, "dashboard");
 	load().catch((e) => console.warn("[kierans-canvas] dashboard", e));
 	return {
 		stop() {

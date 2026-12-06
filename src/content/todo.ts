@@ -161,7 +161,7 @@ export function betterTodo(get: () => Settings): Feature {
 		if (!loaded) return void body.replaceChildren(h("p", { class: "kc-todo-empty" }, "Loading…"));
 		const list = tab === "tasks" ? open : tab === "news" ? news : done;
 		if (!list.length) {
-			const empty = { tasks: "All caught up :)", news: "No unread announcements", done: "Nothing checked off yet" }[tab];
+			const empty = { tasks: "Nothing due", news: "No unread announcements", done: "Nothing checked off yet" }[tab];
 			return void body.replaceChildren(h("p", { class: "kc-todo-empty" }, empty));
 		}
 		const leavingHere = (i: PlannerItem) => planner.wasToggled(i) && (tab === "done" ? !isDone(i) && i.plannable.read_state !== "read" : true);
@@ -241,7 +241,7 @@ export function betterTodo(get: () => Settings): Feature {
 	};
 
 	const unsubscribe = planner.subscribe(render);
-	const stop = onMutate(mount);
+	const stop = onMutate(mount, "todo-mount");
 	// The modal lives on <body>: if Canvas re-renders the sidebar and we move
 	// back into it, an open dialog must not be dragged out of the top layer.
 	document.body.append(form.el);
@@ -357,7 +357,7 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 		),
 	);
 	// The platform's own modal: focus trapping, Escape, and the top layer for free.
-	const el = h("dialog", { class: "kc-todo-dialog", "aria-labelledby": "kc-task-heading" }, form);
+	const el = h("dialog", { class: "kc-todo-dialog kc-keep", "aria-labelledby": "kc-task-heading" }, form);
 	el.addEventListener("click", (e) => {
 		if (e.target === el) close(); // a click on the backdrop
 	});

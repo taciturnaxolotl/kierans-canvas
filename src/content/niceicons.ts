@@ -45,7 +45,7 @@ export function niceIcons(): Feature {
 			const name = BY_NAME[svg.getAttribute("name")!];
 			if (name) swap(svg, name, "kc-icon-card");
 		}
-	});
+	}, "icons");
 	return {
 		stop() {
 			stop();

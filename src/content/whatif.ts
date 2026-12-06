@@ -73,7 +73,7 @@ export async function gradeGoals(settings: () => Settings): Promise<Feature> {
 	const { groups, byId } = toGroups(api);
 	const facts: Facts = { syllabus: readSyllabusCache(), scored: new Map() };
 
-	const panel = h("section", { class: "kc-whatif", "aria-label": "Grade goals" });
+	const panel = h("section", { class: "kc-whatif kc-keep", "aria-label": "Grade goals" });
 	host.prepend(panel);
 
 
