@@ -1,6 +1,6 @@
 {
   "name": "kierans-canvas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Making Canvas just a little bit nicer to use :)",
   "type": "module",
   "private": true,
