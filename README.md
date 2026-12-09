@@ -9,6 +9,13 @@ The canonical repo for this is hosted on tangled over at [`https://tangled.org/d
 
 ## Install
 
+<p align="center">
+    <a href="https://chromewebstore.google.com/detail/fjildnhkcimloofioiokkjbclmhccegg"><img src="https://img.shields.io/chrome-web-store/v/fjildnhkcimloofioiokkjbclmhccegg?style=for-the-badge&logo=GoogleChrome&logoColor=d9e0ee&label=Chrome&colorA=363a4f&colorB=b7bdf8" alt="Get it on the Chrome Web Store" /></a>
+    <a href="https://addons.mozilla.org/firefox/addon/kieran-s-canvas-improvements/"><img src="https://img.shields.io/amo/v/kieran-s-canvas-improvements?style=for-the-badge&logo=Firefox&logoColor=d9e0ee&label=Firefox&colorA=363a4f&colorB=b7bdf8" alt="Get it on Firefox Add-ons" /></a>
+</p>
+
+Or build it yourself:
+
 ```sh
 bun install
 bun run build    # dist/chrome and dist/firefox
