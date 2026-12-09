@@ -63,6 +63,7 @@ export function betterTodo(get: () => Settings): Feature {
 		const done = isDone(i);
 		const news = NEWS_TYPES.has(i.plannable_type);
 		const late = !news && !done && due < now;
+		const soon = !news && !done && due >= now && due.getTime() - now.getTime() <= 3 * 36e5;
 		const pts = i.plannable.points_possible;
 		const unread = news && i.plannable.read_state === "unread";
 		const c = color(i);
@@ -106,7 +107,7 @@ export function betterTodo(get: () => Settings): Feature {
 				{ class: "kc-item-meta" },
 				h(
 					"span",
-					{ class: late ? "kc-due kc-due-late" : "kc-due" },
+					{ class: `kc-due${late ? " kc-due-late" : ""}${soon ? " kc-due-soon" : ""}` },
 					h("b", {}, news ? "Posted" : "Due"),
 					" ",
 					formatDueLong(due, now, { relative: s.relativeDates, use24h: s.use24h }),

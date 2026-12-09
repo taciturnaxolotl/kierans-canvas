@@ -736,13 +736,13 @@ a.kc-item-title:focus-visible { outline: none; }
 }
 .kc-due { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kc-due b { color: var(--kc-t-text); font-weight: 700; }
-.kc-due-late {
+:is(.kc-due-late, .kc-due-soon) {
 	padding: 0 0.4rem;
 	border-radius: 6px;
 	background: #d63c4f;
 	color: #fff;
 }
-.kc-due-late b { color: inherit; }
+:is(.kc-due-late, .kc-due-soon) b { color: inherit; }
 .kc-item-done { opacity: 0.6; }
 
 .kc-item-done .kc-item-title { text-decoration: line-through !important; }
