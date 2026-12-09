@@ -14,29 +14,6 @@ function cardCourse(card: Element): string | null {
 
 /** The new dashboard's course widgets: `course-<id>-image` on the hero, no stable classes. */
 const WIDGET_IMAGES = '[data-testid^="course-"][data-testid$="-image"]';
-const svgNS = "http://www.w3.org/2000/svg";
-
-function gradeRing(letter: string, score: number): HTMLElement {
-	const r = 16;
-	const c = 2 * Math.PI * r;
-	const svg = document.createElementNS(svgNS, "svg");
-	svg.setAttribute("viewBox", "0 0 40 40");
-	svg.setAttribute("aria-hidden", "true");
-	const track = document.createElementNS(svgNS, "circle");
-	const arc = document.createElementNS(svgNS, "circle");
-	for (const el of [track, arc]) {
-		el.setAttribute("cx", "20");
-		el.setAttribute("cy", "20");
-		el.setAttribute("r", String(r));
-		svg.append(el);
-	}
-	track.setAttribute("class", "kc-ring-track");
-	arc.setAttribute("class", "kc-ring-arc");
-	arc.setAttribute("stroke-dasharray", c.toFixed(3));
-	arc.setAttribute("stroke-dashoffset", (c * (1 - Math.min(score, 100) / 100)).toFixed(3));
-	const exact = `${Math.round(score * 100) / 100}%`;
-	return h("span", { class: "kc-ring kc-keep", title: letter ? `${letter} · ${exact}` : exact }, svg, h("strong", {}, `${Math.round(score)}%`));
-}
 
 /** The same letter the Grades page shows: course cutoffs, your scale, your overrides. */
 function gradeBadge(course: Course, s: Settings, facts: Facts): HTMLElement | null {
@@ -44,8 +21,6 @@ function gradeBadge(course: Course, s: Settings, facts: Facts): HTMLElement | nu
 	if (r.grade?.score == null && !r.letter) return null;
 	const step = gradeFor({ score: r.grade?.score ?? null, letter: r.letter, credits: 1, cutoffs: r.cutoffs }, s.gpaScale);
 	const pct = r.grade?.score != null ? `${Math.round(r.grade.score * 100) / 100}%` : null;
-	// A letter without a score has no arc to draw; keep the pill for those.
-	if (s.cardRings && r.grade?.score != null) return gradeRing(step?.letter ?? "", r.grade.score);
 	return h("span", { class: "kc-grade kc-keep" }, step?.letter ?? pct ?? "", step && pct ? h("small", {}, pct) : null);
 }
 
@@ -105,7 +80,7 @@ export function dashboard(get: () => Settings): Feature {
 
 	const paintNow = () => {
 		const s = get();
-		const key = JSON.stringify([document.documentElement.getAttribute("data-kc-theme"), s.gpaScale, s.gpaLetters, s.gpaSources, s.cardGrades, s.cardRings, s.cardTasks, s.cardTasksMax, s.hideCompleted, s.relativeDates, s.use24h, s.cardTasksPastDue, version]);
+		const key = JSON.stringify([document.documentElement.getAttribute("data-kc-theme"), s.gpaScale, s.gpaLetters, s.gpaSources, s.cardGrades, s.cardTasks, s.cardTasksMax, s.hideCompleted, s.relativeDates, s.use24h, s.cardTasksPastDue, version]);
 		const now = Date.now();
 		for (const card of document.querySelectorAll<HTMLElement>(".ic-DashboardCard")) {
 			const id = cardCourse(card);
@@ -121,9 +96,9 @@ export function dashboard(get: () => Settings): Feature {
 			if (!loaded) continue;
 			// Up to date unless the settings or data changed, or React threw our bits away.
 			// (Not every card gets a badge, so "has a badge" can't be the test.)
-			const intact = (card.getAttribute("data-kc-badge") !== "1" || card.querySelector(".kc-grade, .kc-ring")) && (!s.cardTasks || card.querySelector(".kc-tasks"));
+			const intact = (card.getAttribute("data-kc-badge") !== "1" || card.querySelector(".kc-grade")) && (!s.cardTasks || card.querySelector(".kc-tasks"));
 			if (card.getAttribute("data-kc-key") === key && intact) continue;
-			card.querySelectorAll(".kc-grade, .kc-ring, .kc-tasks").forEach((n) => n.remove());
+			card.querySelectorAll(".kc-grade, .kc-tasks").forEach((n) => n.remove());
 			card.setAttribute("data-kc-key", key);
 
 			const course = courses.get(id);
@@ -149,9 +124,9 @@ export function dashboard(get: () => Settings): Feature {
 			const color = (hero.querySelector(":scope > div[style*='background-color']") as HTMLElement | null)?.style.backgroundColor;
 			if (color) hero.style.setProperty("--kc-card", color);
 			if (!loaded) continue;
-			const intact = hero.getAttribute("data-kc-badge") !== "1" || !!hero.querySelector(".kc-grade, .kc-ring");
+			const intact = hero.getAttribute("data-kc-badge") !== "1" || !!hero.querySelector(".kc-grade");
 			if (hero.getAttribute("data-kc-key") === key && intact) continue;
-			hero.querySelectorAll(".kc-grade, .kc-ring").forEach((n) => n.remove());
+			hero.querySelectorAll(".kc-grade").forEach((n) => n.remove());
 			hero.setAttribute("data-kc-key", key);
 			const course = courses.get(id);
 			const badge = s.cardGrades && course ? gradeBadge(course, s, facts) : null;
@@ -177,7 +152,7 @@ export function dashboard(get: () => Settings): Feature {
 		stop() {
 			stop();
 			unsubscribe();
-			document.querySelectorAll(".kc-grade, .kc-ring, .kc-tasks").forEach((n) => n.remove());
+			document.querySelectorAll(".kc-grade, .kc-tasks").forEach((n) => n.remove());
 			document.querySelectorAll("[data-kc-key]").forEach((n) => (n.removeAttribute("data-kc-key"), n.removeAttribute("data-kc-badge")));
 		},
 		update: () => void load().catch(() => {}),

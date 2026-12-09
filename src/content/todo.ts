@@ -3,6 +3,7 @@ import { dueGroup, formatDueLong } from "../shared/time";
 import { allCourses, cached, courseColors, courseIdFrom, getAll, type Course } from "./canvas";
 import { h, keepFocus, onMutate, path, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
+import { progressWidget, type ProgressCourse } from "./rings";
 import { icon } from "./icons";
 import { closeOrphanedPreview, closePreview, previewOnHover } from "./preview";
 import { courseOf, dueOf, isDone, loadPlanner, NEWS_TYPES, planner, TASK_TYPES, withinOverdueLimit, type PlannerItem } from "./planner";
@@ -30,6 +31,7 @@ export function betterTodo(get: () => Settings): Feature {
 
 	const body = h("div", { class: "kc-todo-body" });
 	const tabs = h("div", { class: "kc-todo-tabs", role: "group", "aria-label": "Show" });
+	const progress = h("div");
 	const range = h("select", {
 		class: "kc-todo-range",
 		"data-key": "range",
@@ -42,6 +44,7 @@ export function betterTodo(get: () => Settings): Feature {
 		"section",
 		{ id: "kc-todo", class: "kc-todo kc-keep", "aria-label": "To Do" },
 		h("header", { class: "kc-todo-head" }, h("h2", {}, "To Do"), range),
+		progress,
 		tabs,
 		body,
 		add,
@@ -125,6 +128,21 @@ export function betterTodo(get: () => Settings): Feature {
 		const horizon = now.getTime() + s.todoRange * 864e5;
 		const mine = planner.items.filter((i) => !onlyCourse || courseOf(i) === onlyCourse);
 		const tasks = mine.filter((i) => TASK_TYPES.has(i.plannable_type) && dueOf(i).getTime() <= horizon);
+		const counted = new Map<string, ProgressCourse>();
+		const periodStart = new Date(now);
+		periodStart.setHours(0, 0, 0, 0);
+		for (const i of tasks) {
+			const id = courseOf(i) ?? "other";
+			const done = isDone(i);
+			// Progress belongs to this period: completed history is out, while
+			// overdue open work still counts if it survived the list's cutoff.
+			if ((done && dueOf(i) < periodStart) || (!done && !withinOverdueLimit(i, s.overdueDays))) continue;
+			const stat = counted.get(id) ?? { id, label: id === "other" ? "Other" : (courses.get(id)?.course_code ?? i.context_name ?? "Course"), color: colors[`course_${id}`] ?? "var(--kc-t-accent)", done: 0, total: 0 };
+			stat.total++;
+			if (done) stat.done++;
+			counted.set(id, stat);
+		}
+		progress.replaceChildren(...(s.todoRings && loaded ? [progressWidget([...counted.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label)))] : []));
 		const open = tasks.filter((i) => (!isDone(i) || planner.wasToggled(i)) && withinOverdueLimit(i, s.overdueDays));
 		// Checked-off tasks and read announcements, newest first, so either can be undone.
 		const done = [

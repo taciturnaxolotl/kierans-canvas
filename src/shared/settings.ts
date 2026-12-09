@@ -37,7 +37,6 @@ export const DEFAULTS = {
 	hideFeedback: false,
 	cardGrades: true,
 	cardGradesHover: true,
-	cardRings: false,
 	cardTasks: true,
 	cardTasksMax: 3,
 	cardTasksPastDue: true,
@@ -49,6 +48,7 @@ export const DEFAULTS = {
 	/** How many days back overdue work stays listed; 0 shows all still-owed work. */
 	overdueDays: 14,
 	todoRange: 14,
+	todoRings: false,
 	relativeDates: false,
 	use24h: false,
 

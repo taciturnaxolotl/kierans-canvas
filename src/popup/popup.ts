@@ -171,7 +171,6 @@ function dashboardSection(): El {
 		"Dashboard",
 		toggle("cardGrades", "Grades on course cards"),
 		toggle("cardGradesHover", "Only on hover", { sub: true, show: s.cardGrades }),
-		toggle("cardRings", "As progress rings", { sub: true, show: s.cardGrades }),
 		toggle("cardTasks", "Upcoming work on cards"),
 		h(
 			"label",
@@ -206,6 +205,7 @@ function dashboardSection(): El {
 		),
 		toggle("confetti", "Confetti when you finish a task"),
 		toggle("betterTodo", "Optimum Todo List"),
+		toggle("todoRings", "Progress rings", { sub: true, show: s.betterTodo }),
 	);
 }
 
