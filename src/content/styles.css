@@ -214,9 +214,8 @@ html[data-kc-theme] .ic-app-header__logomark {
 }
 
 /*
- * The right-hand logo is usually a transparent PNG of dark artwork. On dark
- * pages, a half-turn of hue after inverting keeps its colors' identity while
- * flipping lightness, and `lighten` drops what was its white.
+ * The right-hand logo is usually transparent PNG of dark artwork. On a dark
+ * page, flip lightness while keeping its hue, so it reads without a tile.
  */
 html[data-kc-theme="dark"] .ic-sidebar-logo__image {
 	filter: invert(1) hue-rotate(180deg);
@@ -627,6 +626,9 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 	font-size: 0.6875rem;
 	line-height: 1.1rem;
 }
+/* The recolor engine tags this span as body text, which is the wrong ink on a
+ * colored pill. Out-rank that role so the badge keeps its readable pairing. */
+html[data-kc-theme] .kc-todo .kc-todo-count { color: var(--kc-on-link, #fff) !important; }
 
 .kc-todo-body { display: grid; }
 .kc-todo-empty { margin: 0.5rem 0; color: var(--kc-t-muted); text-align: center; }

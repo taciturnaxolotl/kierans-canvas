@@ -73,7 +73,7 @@ export const DEFAULTS = {
 
 	// files
 	nativePdf: true,
-	darkPdf: true,
+	darkPdf: false,
 
 };
 
