@@ -1,30 +1,7 @@
 import type { ThemeMode } from "./settings";
 
-function minutes(hhmm: string): number {
-	const [h, m] = hhmm.split(":").map(Number);
-	return (h ?? 0) * 60 + (m ?? 0);
-}
-
-/** Whether a "HH:MM" window contains `now`. Windows may wrap past midnight. */
-export function inWindow(start: string, end: string, now: Date): boolean {
-	const s = minutes(start);
-	const e = minutes(end);
-	const n = now.getHours() * 60 + now.getMinutes();
-	if (s === e) return true;
-	return s < e ? n >= s && n < e : n >= s || n < e;
-}
-
-export function themeActive(mode: ThemeMode, opts: { now: Date; systemDark: boolean; start: string; end: string }): boolean {
-	switch (mode) {
-		case "on":
-			return true;
-		case "system":
-			return opts.systemDark;
-		case "schedule":
-			return inWindow(opts.start, opts.end, opts.now);
-		default:
-			return false;
-	}
+export function themeActive(mode: ThemeMode, opts: { systemDark: boolean }): boolean {
+	return mode === "on" || (mode === "system" && opts.systemDark);
 }
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });

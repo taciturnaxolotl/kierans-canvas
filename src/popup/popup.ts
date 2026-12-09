@@ -61,18 +61,17 @@ function section(title: string, ...kids: (Node | null | false)[]): El {
 
 // ---------- header: theme mode ----------
 
-const MODES: [ThemeMode, string][] = [
-	["off", "Off"],
-	["on", "On"],
-	["system", "System"],
-	["schedule", "Schedule"],
+const MODES: [ThemeMode, string, string][] = [
+	["off", "Off", "Leave Canvas as your school styled it"],
+	["on", "On", "Always use the selected theme"],
+	["system", "System", "Use the selected theme when your device is in dark mode"],
 ];
 
 function renderMode() {
 	const el = document.getElementById("mode")!;
 	el.replaceChildren(
-		...MODES.map(([mode, label]) =>
-			h("button", { role: "radio", "data-key": `mode:${mode}`, "aria-checked": String(s.themeMode === mode), onclick: () => set({ themeMode: mode }) }, label),
+		...MODES.map(([mode, label, title]) =>
+			h("button", { role: "radio", "data-key": `mode:${mode}`, title, "aria-checked": String(s.themeMode === mode), onclick: () => set({ themeMode: mode }) }, label),
 		),
 	);
 }
@@ -145,17 +144,6 @@ function themeSection(): El {
 		),
 	);
 
-	const schedule =
-		s.themeMode === "schedule" &&
-		h(
-			"div",
-			{ class: "row sub" },
-			h("span", {}, "From"),
-			h("input", { type: "time", value: s.scheduleStart, onchange: (e: Event) => set({ scheduleStart: (e.target as HTMLInputElement).value }) }),
-			h("span", { style: "flex:none" }, "to"),
-			h("input", { type: "time", value: s.scheduleEnd, onchange: (e: Event) => set({ scheduleEnd: (e.target as HTMLInputElement).value }) }),
-		);
-
 	const font = h(
 		"label",
 		{ class: "row" },
@@ -170,7 +158,6 @@ function themeSection(): El {
 
 	return section(
 		"Theme",
-		schedule || null,
 		presets,
 		custom,
 		font,
@@ -252,16 +239,39 @@ async function ask<T>(req: NativeRequest): Promise<T> {
 	return res as T;
 }
 
+let nativeBusy = false;
+
 async function nativeDo(req: NativeRequest, msg: string) {
+	if (nativeBusy) return;
+	nativeBusy = true;
+	// Keep the switch where the user just put it. Rendering from the old
+	// response would snap it back and make the next click send the same write.
+	const before = native;
+	if (native && req.kc === "native:flag") native = { ...native, flags: { ...native.flags, [req.flag]: req.on } };
+	else if (native && req.kc === "native:overlays") native = { ...native, hideOverlays: req.hide };
 	status = msg;
 	render();
+	let saved = false;
 	try {
 		await ask(req);
+		// Storage is the authority, not our optimistic copy. This also updates
+		// the color backup after a recolor.
+		const fresh = await ask<NativeState>({ kc: "native:get" }).catch(() => null);
+		if (fresh) native = fresh;
+		saved = true;
 		status = "Saved to Canvas. Reloading the tab…";
 	} catch (e) {
-		status = `Canvas said no: ${(e as Error).message}`;
+		native = before;
+		status = `Couldn't save to Canvas: ${(e as Error).message}`;
 	}
+	nativeBusy = false;
 	render();
+	// Reloading the receiver can cut off the reply on some browsers. Reload
+	// from here, once the reply has arrived, so success and failure agree.
+	if (saved) void chrome.tabs.reload(tabId).catch(() => {
+		status = "Saved to Canvas. Reload the tab to see it.";
+		render();
+	});
 }
 
 const FLAG_LABELS: [NativeFlag, string][] = [
@@ -273,20 +283,28 @@ const FLAG_LABELS: [NativeFlag, string][] = [
 
 function canvasSection(): El {
 	if (!native) {
-		return section("Canvas", h("p", { class: "notice" }, "Open a Canvas tab to change these."));
+		return section("Canvas account", h("p", { class: "notice" }, "Open a Canvas tab to manage its colors and accessibility options."));
 	}
 	const n = native;
+	const flags = FLAG_LABELS.filter(([flag]) => flag in n.flags).map(([flag, label]) =>
+		h(
+			"label",
+			{ class: "row" },
+			h("span", {}, label),
+			h("input", { type: "checkbox", class: "switch", "data-key": `native:${flag}`, disabled: nativeBusy, checked: n.flags[flag], onchange: (e: Event) => nativeDo({ kc: "native:flag", flag, on: (e.target as HTMLInputElement).checked }, "Saving…") }),
+		),
+	);
 	return section(
-		"Canvas",
-		h("p", { class: "hint" }, "Saved to your Canvas account."),
-		h("p", { class: "row" }, "Recolor dashboard courses"),
+		"Canvas account",
+		h("p", { class: "hint" }, "Saved to your Canvas account, on every device. Changing one reloads the open tab."),
+		h("h3", { class: "subhead" }, "Course colors"),
 		h(
 			"div",
 			{ class: "card-palettes" },
 			...CARD_PALETTES.map((p) =>
 				h(
 					"button",
-					{ class: "card-palette", "data-key": `palette:${p.id}`, "aria-pressed": String(confirmPalette?.id === p.id), onclick: () => ((confirmPalette = confirmPalette?.id === p.id ? null : p), render()) },
+					{ class: "card-palette", "data-key": `palette:${p.id}`, disabled: nativeBusy, "aria-pressed": String(confirmPalette?.id === p.id), onclick: () => ((confirmPalette = confirmPalette?.id === p.id ? null : p), render()) },
 					h("span", {}, p.name),
 					h("span", { class: "dots" }, ...p.colors.slice(0, 6).map((c) => h("i", { style: `background:${c}` }))),
 				),
@@ -302,7 +320,7 @@ function canvasSection(): El {
 					"div",
 					{ class: "confirm-actions" },
 					h("button", { class: "action", onclick: () => ((confirmPalette = null), render()) }, "Cancel"),
-					h("button", { class: "action primary", onclick: () => { const p = confirmPalette!; confirmPalette = null; void nativeDo({ kc: "native:cardColors", colors: p.colors }, `Coloring courses ${p.name}…`); } }, "Recolor"),
+					h("button", { class: "action primary", disabled: nativeBusy, onclick: () => { const p = confirmPalette!; confirmPalette = null; void nativeDo({ kc: "native:cardColors", colors: p.colors }, `Coloring courses ${p.name}…`); } }, "Recolor"),
 				),
 			),
 		n.colorBackup &&
@@ -310,23 +328,17 @@ function canvasSection(): El {
 				"div",
 				{ class: "row" },
 				h("span", {}, "Your colors from before", h("small", {}, `Saved ${new Date(n.colorBackup.at).toLocaleDateString()}, ${n.colorBackup.count} courses`)),
-				h("button", { class: "action", onclick: () => nativeDo({ kc: "native:restoreColors" }, "Restoring your colors…") }, "Restore"),
+				h("button", { class: "action", disabled: nativeBusy, onclick: () => nativeDo({ kc: "native:restoreColors" }, "Restoring your colors…") }, "Restore"),
 			),
 		h(
 			"label",
 			{ class: "row" },
 			h("span", {}, "Hide card color overlay"),
-			h("input", { type: "checkbox", class: "switch", checked: n.hideOverlays, onchange: (e: Event) => nativeDo({ kc: "native:overlays", hide: (e.target as HTMLInputElement).checked }, "Saving…") }),
+			h("input", { type: "checkbox", class: "switch", "data-key": "native:overlays", disabled: nativeBusy, checked: n.hideOverlays, onchange: (e: Event) => nativeDo({ kc: "native:overlays", hide: (e.target as HTMLInputElement).checked }, "Saving…") }),
 		),
-		...FLAG_LABELS.filter(([flag]) => flag in n.flags).map(([flag, label]) =>
-			h(
-				"label",
-				{ class: "row" },
-				h("span", {}, label),
-				h("input", { type: "checkbox", class: "switch", checked: n.flags[flag], onchange: (e: Event) => nativeDo({ kc: "native:flag", flag, on: (e.target as HTMLInputElement).checked }, "Saving…") }),
-			),
-		),
-		h("p", { class: "status" }, status),
+		flags.length ? h("h3", { class: "subhead" }, "Accessibility") : null,
+		...flags,
+		h("p", { class: "status", role: "status", "aria-live": "polite" }, status),
 	);
 }
 

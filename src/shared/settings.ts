@@ -1,6 +1,6 @@
 import { THEME_PRESETS, type Palette } from "./palettes";
 
-export type ThemeMode = "off" | "on" | "system" | "schedule";
+export type ThemeMode = "off" | "on" | "system";
 
 export type GradeStep = { letter: string; min: number; points: number };
 
@@ -25,8 +25,6 @@ export const DEFAULTS = {
 	themeMode: "off" as ThemeMode,
 	themePreset: "clean",
 	palette: THEME_PRESETS[0]!.palette as Palette,
-	scheduleStart: "20:00",
-	scheduleEnd: "07:00",
 	font: "",
 	removeLogo: false,
 	niceIcons: true,
@@ -84,9 +82,14 @@ export type SettingKey = keyof Settings;
 
 const ext = globalThis.chrome;
 
+/** Before scheduling was removed, its users still had a theme picked. Keep it on for them. */
+export function normalizeSettings(s: Settings): Settings {
+	return (s.themeMode as string) === "schedule" ? { ...s, themeMode: "on" } : s;
+}
+
 export async function loadSettings(): Promise<Settings> {
 	const stored = (await ext.storage.sync.get(null)) as Partial<Settings>;
-	return { ...DEFAULTS, ...stored };
+	return normalizeSettings({ ...DEFAULTS, ...stored });
 }
 
 export function saveSettings(patch: Partial<Settings>): Promise<void> {

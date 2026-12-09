@@ -13,7 +13,7 @@ const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 export function isThemeActive(s: Settings): boolean {
-	return themeActive(s.themeMode, { now: new Date(), systemDark: systemDark.matches, start: s.scheduleStart, end: s.scheduleEnd });
+	return themeActive(s.themeMode, { systemDark: systemDark.matches });
 }
 
 function paletteVars(p: Palette): Record<string, string> {
@@ -67,16 +67,13 @@ export function applyTheme(s: Settings): boolean {
 	return active;
 }
 
-/** Re-evaluates system and scheduled modes as the world changes under us. */
+/** Re-evaluates System mode when the device changes its color scheme. */
 export function watchThemeTriggers(get: () => Settings, onFlip: () => void) {
 	let last = isThemeActive(get());
-	const check = () => {
+	systemDark.addEventListener("change", () => {
 		const now = isThemeActive(get());
-		if (now !== last) {
-			last = now;
-			onFlip();
-		}
-	};
-	systemDark.addEventListener("change", check);
-	setInterval(check, 30_000);
+		if (now === last) return;
+		last = now;
+		onFlip();
+	});
 }

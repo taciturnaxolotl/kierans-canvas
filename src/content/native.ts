@@ -112,9 +112,6 @@ async function restoreColors() {
 	void dropCached("colors");
 }
 
-/** Canvas renders these preferences server-side, so a reload shows the change. */
-const reloadSoon = () => setTimeout(() => location.reload(), 100);
-
 export async function handleNative(req: NativeRequest): Promise<unknown> {
 	switch (req.kc) {
 		case "native:get":
@@ -132,6 +129,5 @@ export async function handleNative(req: NativeRequest): Promise<unknown> {
 			await restoreColors();
 			break;
 	}
-	reloadSoon();
 	return null;
 }

@@ -1,4 +1,4 @@
-import { DEFAULTS, loadSettings, onSettingsChanged, saveSettings, type Settings } from "../shared/settings";
+import { DEFAULTS, loadSettings, normalizeSettings, onSettingsChanged, saveSettings, type Settings } from "../shared/settings";
 import { dashboard } from "./dashboard";
 import { path, ready, type Feature } from "./dom";
 import { gpaPage } from "./gpa";
@@ -21,7 +21,7 @@ import { betterTodo } from "./todo";
  * credits, grades) goes here. Its presence also marks a Canvas we have seen.
  */
 const BOOT_KEY = "kc:boot";
-const BOOT_FIELDS = ["themeMode", "palette", "scheduleStart", "scheduleEnd", "font", "removeLogo", "fullWidth", "condensedCards", "gradientCards", "hideFeedback", "cardGradesHover", "darkPdf", "niceCards"] as const;
+const BOOT_FIELDS = ["themeMode", "palette", "font", "removeLogo", "fullWidth", "condensedCards", "gradientCards", "hideFeedback", "cardGradesHover", "darkPdf", "niceCards"] as const;
 
 function writeBoot(s: Settings) {
 	try {
@@ -58,7 +58,7 @@ setConfettiSetting(() => settings.confetti);
 function readBoot(): Settings | null {
 	try {
 		const raw = localStorage.getItem(BOOT_KEY);
-		return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : null;
+		return raw ? normalizeSettings({ ...DEFAULTS, ...JSON.parse(raw) }) : null;
 	} catch {
 		return null;
 	}

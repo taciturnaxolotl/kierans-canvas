@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { chroma, liftForDark, luminance, parseColor, parseHex, readableOn, toHex } from "../src/shared/color";
 import { computeGpa, defaultCredits, gradeFor, gradeLikeAssignment, parseCredits, parseCutoffs, stepFor, termHistory } from "../src/shared/gpa";
 import { DEFAULT_GPA_SCALE } from "../src/shared/settings";
-import { dueGroup, formatDue, inWindow, relative, themeActive, withinOverdue } from "../src/shared/time";
+import { dueGroup, formatDue, relative, themeActive, withinOverdue } from "../src/shared/time";
 
 describe("color", () => {
 	test("parses computed style strings", () => {
@@ -41,19 +41,11 @@ describe("color", () => {
 
 describe("time", () => {
 	const at = (h: number, m = 0) => new Date(2026, 0, 1, h, m);
-	test("schedule windows wrap midnight", () => {
-		expect(inWindow("20:00", "07:00", at(23))).toBe(true);
-		expect(inWindow("20:00", "07:00", at(3))).toBe(true);
-		expect(inWindow("20:00", "07:00", at(12))).toBe(false);
-		expect(inWindow("09:00", "17:00", at(12))).toBe(true);
-		expect(inWindow("09:00", "17:00", at(17))).toBe(false);
-	});
 	test("theme modes", () => {
-		const base = { now: at(12), systemDark: true, start: "20:00", end: "07:00" };
-		expect(themeActive("off", base)).toBe(false);
-		expect(themeActive("on", base)).toBe(true);
-		expect(themeActive("system", base)).toBe(true);
-		expect(themeActive("schedule", base)).toBe(false);
+		expect(themeActive("off", { systemDark: true })).toBe(false);
+		expect(themeActive("on", { systemDark: false })).toBe(true);
+		expect(themeActive("system", { systemDark: true })).toBe(true);
+		expect(themeActive("system", { systemDark: false })).toBe(false);
 	});
 	test("due groups", () => {
 		const now = new Date(2026, 11, 5, 12); // a Saturday
