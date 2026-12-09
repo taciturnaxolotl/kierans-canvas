@@ -1,6 +1,6 @@
 import { saveSettings, type Settings } from "../shared/settings";
 import { dueGroup, formatDueLong } from "../shared/time";
-import { allCourses, cached, courseColors, courseIdFrom, getAll, type Course } from "./canvas";
+import { allCourses, cached, courseColors, courseIdFrom, getAll, isPast, type Course } from "./canvas";
 import { h, keepFocus, onMutate, path, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
 import { progressWidget, type ProgressCourse } from "./rings";
@@ -446,7 +446,8 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 			course.replaceChildren(
 				h("option", { value: "" }, "No course"),
 				...courses()
-					.filter((c) => c.enrollments?.some((e) => e.type === "student"))
+					// An existing task still names its course, even after that course ends.
+					.filter((c) => c.enrollments?.some((e) => e.type === "student") && (!isPast(c) || String(c.id) === pick))
 					.map((c) => h("option", { value: String(c.id), selected: String(c.id) === pick }, c.course_code)),
 			);
 			void loadAssignments(opts.assignmentId);

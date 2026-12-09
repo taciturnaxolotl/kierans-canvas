@@ -509,13 +509,15 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 	display: none !important;
 }
 
-.kc-todo {
+.kc-todo, .kc-todo-dialog {
 	--kc-t-surface: var(--kc-surface, #fff);
 	--kc-t-raised: var(--kc-elevated, #f2f4f5);
 	--kc-t-border: var(--kc-border, #d7dade);
 	--kc-t-text: var(--kc-text, #273540);
 	--kc-t-muted: var(--kc-text-muted, #6b7780);
 	--kc-t-accent: var(--kc-link, var(--ic-link-color, #0374b5));
+}
+.kc-todo {
 	margin-bottom: 1.5rem;
 	color: var(--kc-t-text);
 	font-size: 0.875rem;
