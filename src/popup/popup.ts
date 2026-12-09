@@ -184,6 +184,7 @@ function dashboardSection(): El {
 		"Dashboard",
 		toggle("cardGrades", "Grades on course cards"),
 		toggle("cardGradesHover", "Only on hover", { sub: true, show: s.cardGrades }),
+		toggle("cardRings", "As progress rings", { sub: true, show: s.cardGrades }),
 		toggle("cardTasks", "Upcoming work on cards"),
 		h(
 			"label",

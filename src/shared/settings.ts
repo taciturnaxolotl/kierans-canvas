@@ -39,6 +39,7 @@ export const DEFAULTS = {
 	hideFeedback: false,
 	cardGrades: true,
 	cardGradesHover: true,
+	cardRings: false,
 	cardTasks: true,
 	cardTasksMax: 3,
 	cardTasksPastDue: true,
