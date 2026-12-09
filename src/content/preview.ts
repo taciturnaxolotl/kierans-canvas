@@ -145,7 +145,7 @@ async function show(card: HTMLElement, i: PlannerItem, label: string) {
 }
 
 /**
- * Wires a To Do card to its preview: after a short, deliberate hover, or
+ * Wires a To Do card to its preview: after a long, deliberate hover, or
  * when keyboard focus lands in it. Escape, scrolling, or the card going
  * away (a re-render under the cursor) closes it.
  */
@@ -165,7 +165,7 @@ export function previewOnHover(card: HTMLElement, i: PlannerItem, label = "") {
 		showTimer = setTimeout(() => {
 			const target = latest.get(key);
 			if (pendingKey === key && target?.card.isConnected) void show(target.card, target.i, target.label);
-		}, 350);
+		}, 1200);
 	};
 	const leave = () => {
 		if (pendingKey === key) pendingKey = null;
