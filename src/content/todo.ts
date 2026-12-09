@@ -229,6 +229,9 @@ export function betterTodo(get: () => Settings): Feature {
 					),
 				);
 			}),
+			// Insert the empty state now, beneath the collapsing group, rather
+			// than replacing the group with it after its height finishes animating.
+			...(list.every((i) => planner.wasToggled(i) && isDone(i)) ? [h("p", { class: "kc-todo-empty" }, "Nothing due")] : []),
 		);
 	};
 

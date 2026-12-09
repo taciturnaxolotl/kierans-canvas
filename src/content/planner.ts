@@ -176,11 +176,10 @@ export function loadPlanner(): Promise<PlannerItem[]> {
  * visibly lands, then let them go (they live on in Done, to undo).
  */
 const toggled = new WeakSet<PlannerItem>();
-/** How long a checked item stays gray before collapsing; styles.css reads it as --kc-hold. */
-const HOLD_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1000;
-const COLLAPSE_MS = 300;
-const LINGER_MS = HOLD_MS + COLLAPSE_MS;
-document.documentElement.style.setProperty("--kc-hold", `${HOLD_MS}ms`);
+/** Rows collapse as soon as a check lands, so the finished work gets out of the way. */
+const COLLAPSE_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300;
+const LINGER_MS = COLLAPSE_MS;
+document.documentElement.style.setProperty("--kc-hold", "0ms");
 function linger(i: PlannerItem) {
 	toggled.add(i);
 	setTimeout(() => {

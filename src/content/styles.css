@@ -500,6 +500,15 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 .kc-late time { color: #e0475b; opacity: 1; }
 .kc-tasks-empty { margin: 0; opacity: 0.6; }
 
+.kc-confetti {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	width: 100vw;
+	height: 100vh;
+	pointer-events: none;
+}
+
 /* ---------- to do sidebar ----------
  * Our planner-backed list stands in for Canvas's. Palette vars when themed,
  * Canvas's own neutrals when not.
