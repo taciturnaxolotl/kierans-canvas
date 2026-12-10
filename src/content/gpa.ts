@@ -1,7 +1,7 @@
 import { defaultCredits, gradeFor, termHistory, type GpaCourse, type TermGpa } from "../shared/gpa";
 import { DEFAULT_GPA_SCALE, saveSettings, type GradeStep, type Settings } from "../shared/settings";
 import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canvas";
-import { h, keepFocus, type Feature } from "./dom";
+import { h, keepFocus, svg, type Feature } from "./dom";
 import { inBatches, isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts, type Resolved } from "./grading";
 
 type CreditSource = "you" | "syllabus" | "guess";
@@ -124,14 +124,6 @@ function scaleEditor(s: Settings): HTMLElement {
 function chart(history: TermGpa[], max: number): SVGSVGElement | null {
 	const points = history.filter((t) => t.gpa !== null);
 	if (points.length < 1) return null;
-	const ns = "http://www.w3.org/2000/svg";
-	const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, text?: string) => {
-		const n = document.createElementNS(ns, tag);
-		for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-		if (text) n.textContent = text;
-		return n;
-	};
-
 	// Zoom in on where the grades live: 3.4 vs 3.8 should look different.
 	const lowest = Math.min(...points.flatMap((t) => [t.gpa!, t.cumulative ?? max]));
 	const floor = Math.max(0, Math.floor((lowest - 0.25) * 2) / 2);
@@ -144,21 +136,21 @@ function chart(history: TermGpa[], max: number): SVGSVGElement | null {
 	const slot = iw / points.length;
 	const x = (i: number) => pad.left + slot * (i + 0.5);
 
-	const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "kc-gpa-chart", role: "img", "aria-label": "GPA by term" });
+	const plot = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "kc-gpa-chart", role: "img", "aria-label": "GPA by term" });
 	for (let v = floor; v <= max + 1e-9; v += 0.5) {
-		svg.append(el("line", { x1: pad.left, x2: W - pad.right, y1: y(v), y2: y(v), class: "kc-grid" }));
-		svg.append(el("text", { x: pad.left - 6, y: y(v) + 4, class: "kc-axis", "text-anchor": "end" }, v.toFixed(1)));
+		plot.append(svg("line", { x1: pad.left, x2: W - pad.right, y1: y(v), y2: y(v), class: "kc-grid" }));
+		plot.append(svg("text", { x: pad.left - 6, y: y(v) + 4, class: "kc-axis", "text-anchor": "end" }, v.toFixed(1)));
 	}
 	const bw = Math.min(56, slot * 0.55);
 	points.forEach((t, i) => {
-		svg.append(el("rect", { x: x(i) - bw / 2, y: y(t.gpa!), width: bw, height: y(floor) - y(t.gpa!), rx: 6, class: "kc-bar" }));
-		svg.append(el("text", { x: x(i), y: y(t.gpa!) - 6, class: "kc-bar-label", "text-anchor": "middle" }, t.gpa!.toFixed(2)));
-		svg.append(el("text", { x: x(i), y: H - 8, class: "kc-axis", "text-anchor": "middle" }, shortTerm(t.name)));
+		plot.append(svg("rect", { x: x(i) - bw / 2, y: y(t.gpa!), width: bw, height: y(floor) - y(t.gpa!), rx: 6, class: "kc-bar" }));
+		plot.append(svg("text", { x: x(i), y: y(t.gpa!) - 6, class: "kc-bar-label", "text-anchor": "middle" }, t.gpa!.toFixed(2)));
+		plot.append(svg("text", { x: x(i), y: H - 8, class: "kc-axis", "text-anchor": "middle" }, shortTerm(t.name)));
 	});
 	const line = points.filter((t) => t.cumulative !== null).map((t, i) => `${x(i)},${y(t.cumulative!)}`);
-	if (line.length > 1) svg.append(el("polyline", { points: line.join(" "), class: "kc-cum" }));
-	points.forEach((t, i) => t.cumulative !== null && svg.append(el("circle", { cx: x(i), cy: y(t.cumulative), r: 4, class: "kc-cum-dot" })));
-	return svg;
+	if (line.length > 1) plot.append(svg("polyline", { points: line.join(" "), class: "kc-cum" }));
+	points.forEach((t, i) => t.cumulative !== null && plot.append(svg("circle", { cx: x(i), cy: y(t.cumulative), r: 4, class: "kc-cum-dot" })));
+	return plot;
 }
 
 // ---------- page ----------

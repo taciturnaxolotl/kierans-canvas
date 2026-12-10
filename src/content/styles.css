@@ -492,7 +492,7 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 .kc-check[aria-checked="true"] svg { opacity: 1; color: #fff; animation: kc-pop 220ms cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes kc-pop { from { transform: scale(0.4); } }
 .kc-tasks-list li { max-height: 3rem; overflow: hidden; }
-.kc-tasks-list li.kc-leaving { animation: kc-row-out 260ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold, 1000ms) forwards; }
+.kc-tasks-list li.kc-leaving { animation: kc-row-out 260ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 @keyframes kc-row-out { to { max-height: 0; padding-block: 0; opacity: 0; } }
 .kc-done a { text-decoration: line-through !important; opacity: 0.5; }
 .kc-done time { opacity: 0.35; }
@@ -503,8 +503,10 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 	position: fixed;
 	inset: 0;
 	z-index: 1000;
-	width: 100vw;
-	height: 100vh;
+	/* A canvas is replaced: it lays out at its bitmap size unless CSS sizes it,
+	 * and the bitmap is the viewport multiplied by dpr. */
+	width: 100%;
+	height: 100%;
 	pointer-events: none;
 }
 
@@ -517,7 +519,9 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 	display: none !important;
 }
 
-.kc-todo, .kc-todo-dialog {
+/* Widget tokens live on the root so anything we mount on <body> (the task
+ * dialog) and anything nested can read them without a paired selector list. */
+:root {
 	--kc-t-surface: var(--kc-surface, #fff);
 	--kc-t-raised: var(--kc-elevated, #f2f4f5);
 	--kc-t-border: var(--kc-border, #d7dade);
@@ -584,7 +588,11 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 }
 .kc-progress-center strong { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
 .kc-progress-center span { margin-top: 0.2rem; font-size: 0.75rem; font-weight: 600; }
-.kc-progress-fill { transition: stroke-dashoffset 0.4s ease-out; }
+/* Three strokes per ring: surface backing, a third-opacity tint, then the arc. */
+.kc-progress circle { fill: none; stroke-linecap: round; }
+.kc-progress-track { stroke: var(--kc-t-surface); }
+.kc-progress-tint { stroke: var(--kc-c); opacity: 0.33; }
+.kc-progress-fill { stroke: var(--kc-c); }
 
 .kc-todo-tabs {
 	display: grid;
@@ -626,9 +634,6 @@ html[data-kc-card-grades-hover] [data-testid$="-image"]:is(:hover, :has(:focus-v
 	font-size: 0.6875rem;
 	line-height: 1.1rem;
 }
-/* The recolor engine tags this span as body text, which is the wrong ink on a
- * colored pill. Out-rank that role so the badge keeps its readable pairing. */
-html[data-kc-theme] .kc-todo .kc-todo-count { color: var(--kc-on-link, #fff) !important; }
 
 .kc-todo-body { display: grid; }
 .kc-todo-empty { margin: 0.5rem 0; color: var(--kc-t-muted); text-align: center; }
@@ -641,7 +646,7 @@ html[data-kc-theme] .kc-todo .kc-todo-count { color: var(--kc-on-link, #fff) !im
  */
 .kc-group, .kc-item-slot { display: grid; grid-template-rows: 1fr; }
 .kc-collapse { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
-.kc-leaving { animation: kc-collapse 280ms cubic-bezier(0.4, 0, 0.2, 1) var(--kc-hold, 1000ms) forwards; }
+.kc-leaving { animation: kc-collapse 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 @keyframes kc-collapse { to { grid-template-rows: 0fr; opacity: 0; } }
 
 .kc-group-head {
@@ -738,13 +743,13 @@ a.kc-item-title:focus-visible { outline: none; }
 }
 .kc-due { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kc-due b { color: var(--kc-t-text); font-weight: 700; }
-:is(.kc-due-late, .kc-due-soon) {
+.kc-due-alert {
 	padding: 0 0.4rem;
 	border-radius: 6px;
 	background: #d63c4f;
 	color: #fff;
 }
-:is(.kc-due-late, .kc-due-soon) b { color: inherit; }
+.kc-due-alert b { color: inherit; }
 .kc-item-done { opacity: 0.6; }
 
 .kc-item-done .kc-item-title { text-decoration: line-through !important; }
@@ -1027,7 +1032,15 @@ html[data-kc-theme="dark"] .kc-preview-course { color: color-mix(in oklab, var(-
 
 .kc-link-button { padding: 0; border: 0; background: none; color: var(--kc-link, var(--ic-link-color, #0374b5)); font: inherit; cursor: pointer; }
 .kc-link-button:hover { text-decoration: underline; }
-
+/* The body is Canvas's own content re-shown in our chrome: theme its bare
+ * blocks from the palette, since the recolor engine skips inside .kc-keep. */
+.kc-preview-body pre, .kc-preview-body code, .kc-preview-body blockquote {
+	background-color: var(--kc-t-raised);
+	color: var(--kc-t-text);
+}
+.kc-preview-body blockquote { border-color: var(--kc-t-border); }
+.kc-preview-body hr { border-color: var(--kc-t-border); }
+.kc-preview-body a { color: var(--kc-t-accent); }
 /* ---------- course grades: goals + what-if ---------- */
 
 .kc-whatif {

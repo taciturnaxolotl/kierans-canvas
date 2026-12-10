@@ -129,5 +129,7 @@ export async function handleNative(req: NativeRequest): Promise<unknown> {
 			await restoreColors();
 			break;
 	}
-	return null;
+	// Answer with the account's state as Canvas now has it: the caller needs it
+	// to confirm the write, and a value read back here cannot lag a round trip.
+	return state().catch(() => null);
 }

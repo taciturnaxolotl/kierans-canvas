@@ -1,6 +1,7 @@
 import { celebrate } from "./confetti";
-import { h } from "./dom";
-import { courseOf, isDone, planner, type PlannerItem } from "./planner";
+import { h, svg } from "./dom";
+import { courseOf, isDone, isRead, keyOf, NEWS_TYPES, type PlannerItem } from "./planner-item";
+import { planner } from "./planner";
 
 /** Planner controls shared by the course cards and the To Do sidebar. */
 
@@ -11,14 +12,11 @@ export function setConfettiSetting(read: () => boolean) {
 }
 
 function checkIcon(): SVGSVGElement {
-	const ns = "http://www.w3.org/2000/svg";
-	const svg = document.createElementNS(ns, "svg");
-	svg.setAttribute("viewBox", "0 0 16 16");
-	svg.setAttribute("aria-hidden", "true");
-	const path = document.createElementNS(ns, "path");
-	for (const [k, v] of Object.entries({ d: "M4 8.5l2.5 2.5L12 5.5", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })) path.setAttribute(k, v);
-	svg.append(path);
-	return svg;
+	return svg(
+		"svg",
+		{ viewBox: "0 0 16 16", "aria-hidden": "true" },
+		svg("path", { d: "M4 8.5l2.5 2.5L12 5.5", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }),
+	);
 }
 
 /**
@@ -27,14 +25,14 @@ function checkIcon(): SVGSVGElement {
  * group announcements.
  */
 export function checkButton(i: PlannerItem): HTMLButtonElement | null {
-	const news = i.plannable_type === "announcement";
+	const news = NEWS_TYPES.has(i.plannable_type);
 	if (news && !courseOf(i)) return null;
-	const done = news ? i.plannable.read_state === "read" : isDone(i);
+	const done = news ? isRead(i) : isDone(i);
 	const btn = h("button", {
 		type: "button",
 		class: "kc-check",
 		role: "checkbox",
-		"data-key": `check:${i.plannable_type}:${i.plannable_id}`,
+		"data-key": `check:${keyOf(i)}`,
 		"aria-checked": String(done),
 		"aria-label": `Mark ${i.plannable.title} ${news ? (done ? "unread" : "read") : done ? "not done" : "done"}`,
 		title: news ? (done ? "Mark unread" : "Mark read") : undefined,

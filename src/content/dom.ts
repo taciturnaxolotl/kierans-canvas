@@ -16,6 +16,26 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
 	return el;
 }
 
+const svgNS = "http://www.w3.org/2000/svg";
+
+type SvgAttrs = Record<string, string | number | undefined>;
+
+/** The SVG sibling of `h`: namespaced createElement plus plain attributes. */
+export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: SvgAttrs = {}, ...children: (Node | string | null | undefined | false)[]): SVGElementTagNameMap[K] {
+	const el = document.createElementNS(svgNS, tag);
+	for (const [k, v] of Object.entries(attrs)) {
+		if (v === undefined) continue;
+		// The one attribute that is a property, matched with h() above.
+		if (k === "style") el.style.cssText = String(v);
+		else el.setAttribute(k, String(v));
+	}
+	for (const c of children) if (c) el.append(c);
+	return el;
+}
+
+/** Whether our dark palette is on; the CSS switches key off the same attribute. */
+export const darkTheme = () => document.documentElement.getAttribute("data-kc-theme") === "dark";
+
 export function ready(): Promise<void> {
 	if (document.readyState !== "loading") return Promise.resolve();
 	return new Promise((r) => document.addEventListener("DOMContentLoaded", () => r(), { once: true }));

@@ -214,7 +214,7 @@ function gradesSection(): El {
 		"Grades",
 		toggle("gpa", "GPA calculator", { hint: "On the Grades page" }),
 		toggle("whatIf", "What-if calculator", { hint: "On each course's Grades page" }),
-		s.gpa && native ? h("p", {}, h("a", { href: `${native.origin}/grades`, target: "_blank" }, "Open Grades")) : null,
+		s.gpa && session ? h("p", {}, h("a", { href: `${session.state.origin}/grades`, target: "_blank" }, "Open Grades")) : null,
 	);
 }
 
@@ -228,13 +228,15 @@ function filesSection(): El {
 
 // ---------- native canvas settings, via the active tab ----------
 
-let tabId: number | undefined;
-let native: NativeState | null = null;
+/** The active Canvas tab and its account state travel together: one implies the other. */
+let session: { tabId: number; state: NativeState } | null = null;
 let status = "";
 let confirmPalette: (typeof CARD_PALETTES)[number] | null = null;
 
-async function ask<T>(req: NativeRequest): Promise<T> {
-	const res = await chrome.tabs.sendMessage(tabId!, req);
+/** Sends one native request to `tabId` and unwraps the content script's
+ * error envelope, so a failed account read is an exception, not state. */
+async function ask<T>(tabId: number, req: NativeRequest): Promise<T> {
+	const res = await chrome.tabs.sendMessage(tabId, req);
 	if (res && typeof res === "object" && "error" in res) throw new Error((res as { error: string }).error);
 	return res as T;
 }
@@ -242,32 +244,31 @@ async function ask<T>(req: NativeRequest): Promise<T> {
 let nativeBusy = false;
 
 async function nativeDo(req: NativeRequest, msg: string) {
-	if (nativeBusy) return;
+	if (nativeBusy || !session) return;
+	const tabId = session.tabId;
 	nativeBusy = true;
-	// Keep the switch where the user just put it. Rendering from the old
-	// response would snap it back and make the next click send the same write.
-	const before = native;
-	if (native && req.kc === "native:flag") native = { ...native, flags: { ...native.flags, [req.flag]: req.on } };
-	else if (native && req.kc === "native:overlays") native = { ...native, hideOverlays: req.hide };
+	// Keep the switch where the user just put it while the write is in flight.
+	const before = session.state;
+	if (req.kc === "native:flag") session = { ...session, state: { ...before, flags: { ...before.flags, [req.flag]: req.on } } };
+	else if (req.kc === "native:overlays") session = { ...session, state: { ...before, hideOverlays: req.hide } };
 	status = msg;
 	render();
 	let saved = false;
 	try {
-		await ask(req);
-		// Storage is the authority, not our optimistic copy. This also updates
-		// the color backup after a recolor.
-		const fresh = await ask<NativeState>({ kc: "native:get" }).catch(() => null);
-		if (fresh) native = fresh;
+		// The content script answers writes with the account's state, so this is
+		// authoritative (and picks up a new color backup) without a second round trip.
+		const fresh = await ask<NativeState | null>(tabId, req);
+		if (fresh) session = { ...session, state: fresh };
 		saved = true;
 		status = "Saved to Canvas. Reloading the tab…";
 	} catch (e) {
-		native = before;
+		session = { ...session, state: before };
 		status = `Couldn't save to Canvas: ${(e as Error).message}`;
 	}
 	nativeBusy = false;
 	render();
-	// Reloading the receiver can cut off the reply on some browsers. Reload
-	// from here, once the reply has arrived, so success and failure agree.
+	// Reload from here, once the reply has arrived: reloading the receiver can
+	// cut off the answer on some browsers, which made success look like failure.
 	if (saved) void chrome.tabs.reload(tabId).catch(() => {
 		status = "Saved to Canvas. Reload the tab to see it.";
 		render();
@@ -282,16 +283,16 @@ const FLAG_LABELS: [NativeFlag, string][] = [
 ];
 
 function canvasSection(): El {
-	if (!native) {
+	if (!session) {
 		return section("Canvas account", h("p", { class: "notice" }, "Open a Canvas tab to manage its colors and accessibility options."));
 	}
-	const n = native;
+	const n = session.state;
 	const flags = FLAG_LABELS.filter(([flag]) => flag in n.flags).map(([flag, label]) =>
 		h(
 			"label",
 			{ class: "row" },
 			h("span", {}, label),
-			h("input", { type: "checkbox", class: "switch", "data-key": `native:${flag}`, disabled: nativeBusy, checked: n.flags[flag], onchange: (e: Event) => nativeDo({ kc: "native:flag", flag, on: (e.target as HTMLInputElement).checked }, "Saving…") }),
+			h("input", { type: "checkbox", class: "switch", "data-key": `native:${flag}`, disabled: nativeBusy, checked: n.flags[flag] ?? false, onchange: (e: Event) => nativeDo({ kc: "native:flag", flag, on: (e.target as HTMLInputElement).checked }, "Saving…") }),
 		),
 	);
 	return section(
@@ -363,9 +364,10 @@ async function init() {
 	s = await loadSettings();
 	render();
 	const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-	tabId = tab?.id;
-	if (tabId !== undefined) {
-		native = await ask<NativeState>({ kc: "native:get" }).catch(() => null);
+	if (tab?.id !== undefined) {
+		// Through ask(): a failed account read is an error reply, not state.
+		const state = await ask<NativeState>(tab.id, { kc: "native:get" }).catch(() => null);
+		if (state) session = { tabId: tab.id, state };
 	}
 	render();
 }

@@ -1,4 +1,4 @@
-import { devTimed } from "./dom";
+import { darkTheme, devTimed } from "./dom";
 import { chroma, liftForDark, luminance, parseColor, toHex, type RGBA } from "../shared/color";
 
 /**
@@ -33,8 +33,6 @@ const CANVAS_BLUES = ["#0374b5", "#2b7abc", "#0770a3", "#008ee2", "#0e68b3", "#2
 function isCanvasBlue(c: RGBA): boolean {
 	return CANVAS_BLUES.some((b) => Math.abs(b.r - c.r) + Math.abs(b.g - c.g) + Math.abs(b.b - c.b) < 40);
 }
-
-const darkPage = () => document.documentElement.getAttribute("data-kc-theme") === "dark";
 
 function isPageSized(el: Element): boolean {
 	const { clientWidth: w, clientHeight: h } = el as HTMLElement;
@@ -71,7 +69,7 @@ function classify(el: Element, cs: CSSStyleDeclaration): Reading {
 			else if (L < 0.35) roles.push("fg-m");
 		} else if (isCanvasBlue(fg)) roles.push("fg-l");
 		else if (L < 0.08 && chroma(fg) < 0.3) roles.push("fg-t");
-		else if (darkPage() && L < 0.18) {
+		else if (darkTheme() && L < 0.18) {
 			roles.push("fg-c");
 			fgOut = toHex(liftForDark(fg));
 		}
@@ -124,7 +122,9 @@ function scan(root: Element) {
 		},
 	});
 
-	let el: Element | null = SKIP.has(root.tagName) || root.matches(SKIP_SELECTOR) ? null : root;
+	// Our own widgets are .kc-keep on their root; anything re-rendered inside
+	// them (or revealed later) is theirs, not ours to recolor.
+	let el: Element | null = SKIP.has(root.tagName) || root.closest(SKIP_SELECTOR) ? null : root;
 	while (el) {
 		if (!el.hasAttribute(ATTR)) {
 			const cs = getComputedStyle(el);
@@ -174,6 +174,15 @@ function reread(els: Element[]) {
 	}
 	const readings = live.map((el) => [el, classify(el, getComputedStyle(el))] as [Element, Reading]);
 	apply(readings.filter(([el, r]) => r.roles || el.getAttribute(ATTR) !== ""));
+}
+
+/** Re-reads content we just built from Canvas's HTML: the recolor engine
+ * never reaches past a .kc-keep root, but our palette covers this too. */
+export function retag(root: Element) {
+	if (!root.isConnected) return;
+	const els = [root, ...root.querySelectorAll("*")].filter((el) => el.closest(SKIP_SELECTOR));
+	for (const el of els) el.removeAttribute(ATTR);
+	reread(els);
 }
 
 /**
@@ -230,7 +239,6 @@ function skipSubtree(walker: TreeWalker, el: Element): Element | null {
 let observer: MutationObserver | null = null;
 let headObserver: MutationObserver | null = null;
 
-
 export function startRecolor() {
 	if (observer || !document.body) return;
 	devTimed("initial", () => scan(document.body));
@@ -250,7 +258,7 @@ export function startRecolor() {
 		for (const el of added) if (el.isConnected) scan(el);
 		const now = performance.now();
 		recent = recent.filter((r) => now - r.at < 2000 && r.el.isConnected);
-		for (const el of added) recent.push({ at: now, el });
+		for (const el of added) if (!(SKIP.has(el.tagName) || el.closest(SKIP_SELECTOR))) recent.push({ at: now, el });
 		const touched = [...changed].filter((el) => !added.has(el));
 		reread(touched);
 		// A change may have revealed a branch that was hidden when scanned.

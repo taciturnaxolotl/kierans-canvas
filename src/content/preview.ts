@@ -1,6 +1,7 @@
 import { get } from "./canvas";
 import { h } from "./dom";
-import { courseOf, type PlannerItem } from "./planner";
+import { retag } from "./recolor";
+import { courseOf, keyOf, type PlannerItem } from "./planner-item";
 
 /**
  * Hovering a To Do card shows what it is about, like Better Canvas: the
@@ -29,7 +30,7 @@ function source(i: PlannerItem): string | null {
 }
 
 function body(i: PlannerItem): Promise<string> {
-	const key = `${i.plannable_type}:${i.plannable_id}`;
+	const key = keyOf(i);
 	let p = bodies.get(key);
 	if (!p) {
 		const url = source(i);
@@ -104,7 +105,6 @@ let showTimer: ReturnType<typeof setTimeout> | undefined;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 let current: HTMLElement | null = null;
 let currentKey: string | null = null;
-const keyOf = (i: PlannerItem) => `${i.plannable_type}:${i.plannable_id}`;
 /** The newest card element for each item: re-renders replace cards under a still pointer. */
 const latest = new Map<string, { card: HTMLElement; i: PlannerItem; label: string }>();
 /** The item the pointer (or keyboard) is on, waiting out the open delay. */
@@ -142,13 +142,14 @@ async function show(card: HTMLElement, i: PlannerItem, label: string) {
 	if (current !== card || !pop) return;
 	const nodes = html.trim() ? sanitized(html) : [];
 	content.replaceChildren(...(nodes.length ? nodes : [h("p", { class: "kc-preview-empty" }, "No details.")]));
+	// Our CSS themes the bare blocks; retag pulls links and inline colors in too.
+	retag(content);
 }
 
-/**
- * Wires a To Do card to its preview: after a long, deliberate hover, or
- * when keyboard focus lands in it. Escape, scrolling, or the card going
- * away (a re-render under the cursor) closes it.
- */
+/** Long enough that the pointer has clearly settled; keyboard focus opens at once. */
+const HOVER_MS = 1200;
+
+/** Wires a To Do card to its preview: a deliberate hover, or keyboard focus. */
 export function previewOnHover(card: HTMLElement, i: PlannerItem, label = "") {
 	const key = keyOf(i);
 	latest.set(key, { card, i, label });
@@ -158,23 +159,25 @@ export function previewOnHover(card: HTMLElement, i: PlannerItem, label = "") {
 		card.setAttribute("aria-describedby", POP_ID);
 		clearTimeout(hideTimer);
 	}
-	const soon = () => {
+	const soon = (delay = HOVER_MS) => {
 		clearTimeout(showTimer);
 		clearTimeout(hideTimer);
 		pendingKey = key;
 		showTimer = setTimeout(() => {
 			const target = latest.get(key);
 			if (pendingKey === key && target?.card.isConnected) void show(target.card, target.i, target.label);
-		}, 1200);
+		}, delay);
 	};
 	const leave = () => {
 		if (pendingKey === key) pendingKey = null;
 		hide();
 	};
-	card.addEventListener("mouseenter", soon);
+	card.addEventListener("mouseenter", () => soon());
 	card.addEventListener("mouseleave", leave);
 	card.addEventListener("focusin", (e) => {
-		if ((e.target as Element).matches(":focus-visible")) soon();
+		// keepFocus re-focuses the check after a toggle; a row on its way out
+		// must not pop a preview open for the 300ms it has left.
+		if (!card.closest(".kc-leaving") && (e.target as Element).matches(":focus-visible")) soon(0);
 	});
 	card.addEventListener("focusout", (e) => {
 		if (!card.contains(e.relatedTarget as Node)) leave();

@@ -1,20 +1,21 @@
 import { saveSettings, type Settings } from "../shared/settings";
-import { dueGroup, formatDueLong } from "../shared/time";
+import { dueGroup, DUE_SOON_MS, formatDueLong } from "../shared/time";
 import { allCourses, cached, courseColors, courseIdFrom, getAll, isPast, type Course } from "./canvas";
 import { h, keepFocus, onMutate, path, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
-import { progressWidget, type ProgressCourse } from "./rings";
+import { progressWidget } from "./rings";
 import { icon } from "./icons";
 import { closeOrphanedPreview, closePreview, previewOnHover } from "./preview";
-import { courseOf, dueOf, isDone, loadPlanner, NEWS_TYPES, planner, TASK_TYPES, withinOverdueLimit, type PlannerItem } from "./planner";
-
-type Tab = "tasks" | "news" | "done";
+import { belongsOn, courseOf, dueOf, isDone, isUnread, NEWS_TYPES, periodProgress, TASK_TYPES, withinOverdueLimit, type PeriodStat, type PlannerItem, type Tab } from "./planner-item";
+import { loadPlanner, planner } from "./planner";
 
 const RANGES: [number, string][] = [
 	[7, "Week"],
 	[14, "2 weeks"],
 	[30, "Month"],
 ];
+
+const EMPTY: Record<Tab, string> = { tasks: "Nothing due", news: "No unread announcements", done: "Nothing checked off yet" };
 
 /**
  * A planner-backed To Do list that replaces Canvas's sidebar one. Same data
@@ -56,16 +57,21 @@ export function betterTodo(get: () => Settings): Feature {
 		if (!id) return i.plannable_type === "planner_note" ? "To do" : (i.context_name ?? "");
 		return courses.get(id)?.course_code ?? i.context_name ?? "";
 	};
+	/** The ring's label and color for one course: the card's, minus a course-less task. */
+	const periodMeta = (id: string | null, i: PlannerItem): Pick<PeriodStat, "label" | "color"> => ({
+		label: id ? code(i) || "Course" : "Other",
+		color: (id ? color(i) : undefined) ?? "var(--kc-t-accent)",
+	});
 
 	const card = (i: PlannerItem, now: Date) => {
 		const s = get();
 		const due = dueOf(i);
 		const done = isDone(i);
 		const news = NEWS_TYPES.has(i.plannable_type);
-		const late = !news && !done && due < now;
-		const soon = !news && !done && due >= now && due.getTime() - now.getTime() <= 3 * 36e5;
+		// One urgent state: overdue, or due within DUE_SOON_MS. They paint the same pill.
+		const alert = !news && !done && due.getTime() - now.getTime() <= DUE_SOON_MS;
 		const pts = i.plannable.points_possible;
-		const unread = news && i.plannable.read_state === "unread";
+		const unread = news && isUnread(i);
 		const c = color(i);
 		const note = i.plannable_type === "planner_note";
 		const course = courseOf(i);
@@ -107,7 +113,7 @@ export function betterTodo(get: () => Settings): Feature {
 				{ class: "kc-item-meta" },
 				h(
 					"span",
-					{ class: `kc-due${late ? " kc-due-late" : ""}${soon ? " kc-due-soon" : ""}` },
+					{ class: `kc-due${alert ? " kc-due-alert" : ""}` },
 					h("b", {}, news ? "Posted" : "Due"),
 					" ",
 					formatDueLong(due, now, { relative: s.relativeDates, use24h: s.use24h }),
@@ -129,35 +135,21 @@ export function betterTodo(get: () => Settings): Feature {
 		const horizon = now.getTime() + s.todoRange * 864e5;
 		const mine = planner.items.filter((i) => !onlyCourse || courseOf(i) === onlyCourse);
 		const tasks = mine.filter((i) => TASK_TYPES.has(i.plannable_type) && dueOf(i).getTime() <= horizon);
-		const counted = new Map<string, ProgressCourse>();
-		const periodStart = new Date(now);
-		periodStart.setHours(0, 0, 0, 0);
-		for (const i of tasks) {
-			const id = courseOf(i) ?? "other";
-			const done = isDone(i);
-			// Progress belongs to this period: completed history is out, while
-			// overdue open work still counts if it survived the list's cutoff.
-			if ((done && dueOf(i) < periodStart) || (!done && !withinOverdueLimit(i, s.overdueDays))) continue;
-			const stat = counted.get(id) ?? { id, label: id === "other" ? "Other" : (courses.get(id)?.course_code ?? i.context_name ?? "Course"), color: colors[`course_${id}`] ?? "var(--kc-t-accent)", done: 0, total: 0 };
-			stat.total++;
-			if (done) stat.done++;
-			counted.set(id, stat);
-		}
-		progress.replaceChildren(...(s.todoRings && loaded ? [progressWidget([...counted.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label)))] : []));
-		const open = tasks.filter((i) => (!isDone(i) || planner.wasToggled(i)) && withinOverdueLimit(i, s.overdueDays));
-		// Checked-off tasks and read announcements, newest first, so either can be undone.
+		/** Most work first, so the biggest ring is the outermost. */
+		const byLoad = (a: PeriodStat, b: PeriodStat) => b.total - a.total || a.label.localeCompare(b.label);
+		const period = s.todoRings && loaded ? periodProgress(tasks, periodMeta, s.overdueDays, now).sort(byLoad) : [];
+		progress.replaceChildren(...(period.length ? [progressWidget(period)] : []));
+		const open = tasks.filter((i) => (belongsOn("tasks", i) || planner.wasToggled(i)) && withinOverdueLimit(i, s.overdueDays, now.getTime()));
+		// Each tab's list is one rule: belongs there, or just toggled and still
+		// inside the undo window. Finished tasks respect the range; old news does not.
 		const done = [
-			...tasks.filter((i) => isDone(i) || (planner.wasToggled(i) && tab === "done")),
-			...mine.filter((i) => NEWS_TYPES.has(i.plannable_type) && (i.plannable.read_state === "read" || (planner.wasToggled(i) && tab === "done"))),
-		].sort(
-			(a, b) => dueOf(b).getTime() - dueOf(a).getTime(),
-		);
-		// Unread only, newest first; reading one clears it like checking off a task.
-		const isUnread = (i: PlannerItem) => i.plannable.read_state === "unread" || planner.wasToggled(i);
+			...tasks.filter((i) => belongsOn("done", i) || planner.wasToggled(i)),
+			...mine.filter((i) => NEWS_TYPES.has(i.plannable_type) && (belongsOn("done", i) || planner.wasToggled(i))),
+		].sort((a, b) => dueOf(b).getTime() - dueOf(a).getTime());
 		const news = mine
-			.filter((i) => NEWS_TYPES.has(i.plannable_type) && isUnread(i))
-			.sort((a, b) => Number(isUnread(b)) - Number(isUnread(a)) || dueOf(b).getTime() - dueOf(a).getTime());
-		const unread = news.filter((i) => i.plannable.read_state === "unread").length;
+			.filter((i) => NEWS_TYPES.has(i.plannable_type) && (belongsOn("news", i) || planner.wasToggled(i)))
+			.sort((a, b) => dueOf(b).getTime() - dueOf(a).getTime());
+		const unread = news.filter(isUnread).length;
 		const pending = open.filter((i) => !isDone(i)).length;
 
 		range.replaceChildren(...RANGES.map(([days, label]) => h("option", { value: String(days), selected: s.todoRange === days }, label)));
@@ -179,16 +171,20 @@ export function betterTodo(get: () => Settings): Feature {
 
 		if (!loaded) return void body.replaceChildren(h("p", { class: "kc-todo-empty" }, "Loading…"));
 		const list = tab === "tasks" ? open : tab === "news" ? news : done;
+		// A quick toggle holds its row on screen for the undo window, then the
+		// row goes where its raw state says it belongs.
+		const leaving = (i: PlannerItem) => planner.wasToggled(i) && !belongsOn(tab, i);
 		if (!list.length) {
-			const empty = { tasks: "Nothing due", news: "No unread announcements", done: "Nothing checked off yet" }[tab];
-			return void body.replaceChildren(h("p", { class: "kc-todo-empty" }, empty));
+			return void body.replaceChildren(h("p", { class: "kc-todo-empty" }, EMPTY[tab]));
 		}
-		const leavingHere = (i: PlannerItem) => planner.wasToggled(i) && (tab === "done" ? !isDone(i) && i.plannable.read_state !== "read" : true);
 		if (tab !== "tasks")
 			return void body.replaceChildren(
-				h("div", { class: "kc-group-items" }, ...list.map((i) => h("div", { class: `kc-item-slot${leavingHere(i) ? " kc-leaving" : ""}` }, h("div", { class: "kc-collapse" }, card(i, now))))),
+				h(
+					"div",
+					{ class: "kc-group-items" },
+					...list.map((i) => h("div", { class: `kc-item-slot${leaving(i) ? " kc-leaving" : ""}` }, h("div", { class: "kc-collapse" }, card(i, now)))),
+				),
 			);
-
 		// Group by when it is due. Map keeps first-seen order, which is due order.
 		const groups = new Map<string, PlannerItem[]>();
 		for (const i of [...list].sort((a, b) => dueOf(a).getTime() - dueOf(b).getTime())) {
@@ -198,10 +194,10 @@ export function betterTodo(get: () => Settings): Feature {
 		body.replaceChildren(
 			...[...groups].map(([name, items]) => {
 				const closed = collapsed.has(name);
-				const leaving = items.every((i) => planner.wasToggled(i) && isDone(i));
+				const leavingGroup = items.every((i) => leaving(i));
 				return h(
 					"div",
-					{ class: `kc-group${leaving ? " kc-leaving" : ""}` },
+					{ class: `kc-group${leavingGroup ? " kc-leaving" : ""}` },
 					h(
 						"div",
 						{ class: "kc-collapse" },
@@ -225,14 +221,14 @@ export function betterTodo(get: () => Settings): Feature {
 							: h(
 									"div",
 									{ class: "kc-group-items" },
-									...items.map((i) => h("div", { class: `kc-item-slot${planner.wasToggled(i) && isDone(i) ? " kc-leaving" : ""}` }, h("div", { class: "kc-collapse" }, card(i, now)))),
+									...items.map((i) => h("div", { class: `kc-item-slot${leaving(i) ? " kc-leaving" : ""}` }, h("div", { class: "kc-collapse" }, card(i, now)))),
 								),
 					),
 				);
 			}),
 			// Insert the empty state now, beneath the collapsing group, rather
 			// than replacing the group with it after its height finishes animating.
-			...(list.every((i) => planner.wasToggled(i) && isDone(i)) ? [h("p", { class: "kc-todo-empty" }, "Nothing due")] : []),
+			...(list.every(leaving) ? [h("p", { class: "kc-todo-empty" }, EMPTY[tab])] : []),
 		);
 	};
 
@@ -451,7 +447,7 @@ function noteForm(courses: () => Course[], onlyCourse: string | null) {
 				h("option", { value: "" }, "No course"),
 				...courses()
 					// An existing task still names its course, even after that course ends.
-					.filter((c) => c.enrollments?.some((e) => e.type === "student") && (!isPast(c) || String(c.id) === pick))
+					.filter((c) => !isPast(c) || String(c.id) === pick)
 					.map((c) => h("option", { value: String(c.id), selected: String(c.id) === pick }, c.course_code)),
 			);
 			void loadAssignments(opts.assignmentId);

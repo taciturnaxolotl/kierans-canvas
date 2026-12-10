@@ -4,9 +4,10 @@ import { liftForDark, parseColor, toHex } from "../shared/color";
 import { gradeFor } from "../shared/gpa";
 import { allCourses, courseIdFrom, gpaGrade, isPast, type Course } from "./canvas";
 import { isRealTerm, readSyllabusCache, resolveGrade, scoredAssignments, syllabusFacts, type Facts } from "./grading";
-import { h, keepFocus, onMutate, type Feature } from "./dom";
+import { darkTheme, h, keepFocus, onMutate, type Feature } from "./dom";
 import { checkButton } from "./planner-ui";
-import { courseOf, dueOf, isDone, loadPlanner, planner, type PlannerItem, TASK_TYPES, withinOverdueLimit } from "./planner";
+import { courseOf, dueOf, isDone, TASK_TYPES, type PlannerItem, withinOverdueLimit } from "./planner-item";
+import { loadPlanner, planner } from "./planner";
 
 function cardCourse(card: Element): string | null {
 	return courseIdFrom(card.querySelector("a.ic-DashboardCard__link, a[href*='/courses/']")?.getAttribute("href"));
@@ -61,6 +62,10 @@ export function dashboard(get: () => Settings): Feature {
 
 	const load = async () => {
 		const s = get();
+		// A settings change must not wait on data: bump and repaint now, then
+		// again (with the option of more detail) once the reads land.
+		version++;
+		paint();
 		const [cs] = await Promise.all([s.cardGrades ? allCourses() : Promise.resolve([]), s.cardTasks ? loadPlanner() : null]);
 		courses = new Map(cs.map((c) => [String(c.id), c]));
 		loaded = true;
@@ -78,61 +83,82 @@ export function dashboard(get: () => Settings): Feature {
 		paint();
 	};
 
-	const paintNow = () => {
-		const s = get();
-		const key = JSON.stringify([document.documentElement.getAttribute("data-kc-theme"), s.gpaScale, s.gpaLetters, s.gpaSources, s.cardGrades, s.cardTasks, s.cardTasksMax, s.hideCompleted, s.relativeDates, s.use24h, s.cardTasksPastDue, version]);
-		const now = Date.now();
+	/** One paintable course surface: a classic card, or a new-dashboard widget. */
+	type Surface = {
+		host: HTMLElement;
+		id: string;
+		/** The course color from Canvas, when the surface exposes one. */
+		color?: string;
+		/** Where the grade badge mounts (classic cards hang it in the header). */
+		badgeInto: Element | null;
+		tasksOK: boolean;
+	};
+
+	/** Applies a card's course color as our tokens; returns the raw color.
+	 * As-is on light pages, lifted to read on dark ones. */
+	const cardColor = (card: HTMLElement): string | undefined => {
+		const hero = card.querySelector<HTMLElement>(".ic-DashboardCard__header_hero")?.style.backgroundColor;
+		if (!hero) return undefined;
+		card.style.setProperty("--kc-card", hero);
+		const rgb = parseColor(hero);
+		if (rgb) card.style.setProperty("--kc-card-ink", darkTheme() ? toHex(liftForDark(rgb, 0.22)) : hero);
+		return hero;
+	};
+
+	const surfaces = (): Surface[] => {
+		const out: Surface[] = [];
 		for (const card of document.querySelectorAll<HTMLElement>(".ic-DashboardCard")) {
 			const id = cardCourse(card);
 			if (!id) continue;
-			const hero = (card.querySelector(".ic-DashboardCard__header_hero") as HTMLElement | null)?.style.backgroundColor;
-			if (hero) {
-				card.style.setProperty("--kc-card", hero);
-				// The course color as text: as-is on light pages, lifted to read on dark ones.
-				const rgb = parseColor(hero);
-				const dark = document.documentElement.getAttribute("data-kc-theme") === "dark";
-				if (rgb) card.style.setProperty("--kc-card-ink", dark ? toHex(liftForDark(rgb, 0.22)) : hero);
-			}
-			if (!loaded) continue;
-			// Up to date unless the settings or data changed, or React threw our bits away.
-			// (Not every card gets a badge, so "has a badge" can't be the test.)
-			const intact = (card.getAttribute("data-kc-badge") !== "1" || card.querySelector(".kc-grade")) && (!s.cardTasks || card.querySelector(".kc-tasks"));
-			if (card.getAttribute("data-kc-key") === key && intact) continue;
-			card.querySelectorAll(".kc-grade, .kc-tasks").forEach((n) => n.remove());
-			card.setAttribute("data-kc-key", key);
-
-			const course = courses.get(id);
-			const badge = s.cardGrades && course ? gradeBadge(course, s, facts) : null;
-			if (badge) card.querySelector(".ic-DashboardCard__header")?.append(badge);
-			card.setAttribute("data-kc-badge", badge ? "1" : "0");
-			if (s.cardTasks) {
-				const mine = planner.items
-					.filter((i) => courseOf(i) === id && TASK_TYPES.has(i.plannable_type))
-					.filter((i) => planner.wasToggled(i) || !(s.hideCompleted && isDone(i)))
-					// Past items only earn a spot when they are still owed.
-					.filter((i) => dueOf(i).getTime() >= now || planner.wasToggled(i) || (s.cardTasksPastDue && !isDone(i) && withinOverdueLimit(i, s.overdueDays, now)))
-					.sort((a, b) => dueOf(a).getTime() - dueOf(b).getTime())
-					.slice(0, s.cardTasksMax);
-				card.append(taskList(mine, s, hero));
-			}
+			out.push({ host: card, id, color: cardColor(card), badgeInto: card.querySelector(".ic-DashboardCard__header"), tasksOK: true });
 		}
 		// The new dashboard's Course grades widget paints its own percent on
 		// the hero. Replace it with ours so both dashboards agree.
 		for (const hero of document.querySelectorAll<HTMLElement>(WIDGET_IMAGES)) {
 			const id = /^course-(\d+)-image$/.exec(hero.dataset.testid ?? "")?.[1];
 			if (!id) continue;
-			const color = (hero.querySelector(":scope > div[style*='background-color']") as HTMLElement | null)?.style.backgroundColor;
-			if (color) hero.style.setProperty("--kc-card", color);
-			if (!loaded) continue;
-			const intact = hero.getAttribute("data-kc-badge") !== "1" || !!hero.querySelector(".kc-grade");
-			if (hero.getAttribute("data-kc-key") === key && intact) continue;
-			hero.querySelectorAll(".kc-grade").forEach((n) => n.remove());
-			hero.setAttribute("data-kc-key", key);
+			out.push({ host: hero, id, badgeInto: hero, tasksOK: false });
+		}
+		return out;
+	};
+
+	const paintNow = () => {
+		const s = get();
+		// Version alone covers settings and data; `version++` runs on every change.
+		const key = String(version);
+		const now = Date.now();
+		// Reading surfaces applies each card's color, so it happens either way;
+		// badges and task lists would grow when data lands, so they wait for it.
+		const all = surfaces();
+		if (!loaded) return;
+		for (const { host, id, color, badgeInto, tasksOK } of all) {
+			// Up to date unless the settings or data generation changed, or React
+			// threw our bits away. (Not every surface gets a badge, so "has a
+			// badge" alone can't be the test.)
+			const intact =
+				host.getAttribute("data-kc-key") === key &&
+				(host.getAttribute("data-kc-badge") !== "1" || !!host.querySelector(".kc-grade")) &&
+				(!s.cardTasks || !tasksOK || !!host.querySelector(".kc-tasks"));
+			if (intact) continue;
+			host.querySelectorAll(".kc-grade, .kc-tasks").forEach((n) => n.remove());
+			host.setAttribute("data-kc-key", key);
 			const course = courses.get(id);
 			const badge = s.cardGrades && course ? gradeBadge(course, s, facts) : null;
-			if (badge) hero.append(badge);
-			hero.setAttribute("data-kc-badge", badge ? "1" : "0");
+			if (badge && badgeInto) badgeInto.append(badge);
+			host.setAttribute("data-kc-badge", badge ? "1" : "0");
+			if (s.cardTasks && tasksOK) cardTasks(host, id, s, color, now);
 		}
+	};
+
+	const cardTasks = (host: HTMLElement, id: string, s: Settings, hero: string | undefined, now: number) => {
+		const mine = planner.items
+			.filter((i) => courseOf(i) === id && TASK_TYPES.has(i.plannable_type))
+			.filter((i) => planner.wasToggled(i) || !(s.hideCompleted && isDone(i)))
+			// Past items only earn a spot when they are still owed.
+			.filter((i) => dueOf(i).getTime() >= now || planner.wasToggled(i) || (s.cardTasksPastDue && !isDone(i) && withinOverdueLimit(i, s.overdueDays, now)))
+			.sort((a, b) => dueOf(a).getTime() - dueOf(b).getTime())
+			.slice(0, s.cardTasksMax);
+		host.append(taskList(mine, s, hero));
 	};
 
 	const paint = () => {

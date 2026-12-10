@@ -17,34 +17,44 @@ function nextLink(header: string | null): string | null {
 	return m ? m[1]! : null;
 }
 
+/** The one fetch every call goes through: non-OK answers throw the same way. */
+async function request(path: string, init: RequestInit): Promise<Response> {
+	const res = await pageFetch(path, init);
+	if (!res.ok) throw new Error(`${res.status} ${path}`);
+	return res;
+}
+
+/** Parsed in our realm: the page's res.json() hands back page-realm objects,
+ * and Firefox blocks the writes we later do onto those. */
+async function json<T>(res: Response): Promise<T> {
+	return JSON.parse(await res.text()) as T;
+}
+
 /** GETs a list endpoint and follows Canvas's Link-header pagination. */
 export async function getAll<T>(path: string): Promise<T[]> {
 	const out: T[] = [];
 	let url: string | null = path;
 	while (url) {
-		const res = await pageFetch(url, { headers: { accept: "application/json" }, credentials: "same-origin" });
-		if (!res.ok) throw new Error(`${res.status} ${url}`);
-		out.push(...((await res.json()) as T[]));
+		const res = await request(url, { headers: { accept: "application/json" }, credentials: "same-origin" });
+		out.push(...(await json<T[]>(res)));
 		url = nextLink(res.headers.get("link"));
 	}
 	return out;
 }
 
 export async function get<T>(path: string): Promise<T> {
-	const res = await pageFetch(path, { headers: { accept: "application/json" }, credentials: "same-origin" });
-	if (!res.ok) throw new Error(`${res.status} ${path}`);
-	return res.json() as Promise<T>;
+	const res = await request(path, { headers: { accept: "application/json" }, credentials: "same-origin" });
+	return json<T>(res);
 }
 
 export async function send(method: "PUT" | "POST" | "DELETE", path: string, body?: unknown): Promise<unknown> {
-	const res = await pageFetch(path, {
+	const res = await request(path, {
 		method,
 		credentials: "same-origin",
 		headers: { accept: "application/json", "content-type": "application/json", "x-csrf-token": csrfToken() },
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
-	if (!res.ok) throw new Error(`${res.status} ${path}`);
-	return res.status === 204 ? null : res.json();
+	return res.status === 204 ? null : json(res);
 }
 
 /**

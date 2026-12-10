@@ -26,10 +26,17 @@ export function formatDueLong(date: Date, now: Date, opts: { relative: boolean; 
 	return `${day} at ${time}`;
 }
 
+/** The timestamp of `d`'s local midnight: the boundary the day groupings share. */
+export function startOfDay(d: Date): number {
+	return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** A due date inside this window counts as urgent: overdue, or due within 3 hours. */
+export const DUE_SOON_MS = 3 * 36e5;
+
 /** Section a due date falls in, by distance: "Overdue", "Due today", "Due in 4 days". */
 export function dueGroup(date: Date, now: Date): string {
-	const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-	const days = Math.round((startOf(date) - startOf(now)) / 864e5);
+	const days = Math.round((startOfDay(date) - startOfDay(now)) / 864e5);
 	if (date < now) return "Overdue";
 	if (days === 0) return "Due today";
 	if (days === 1) return "Due tomorrow";

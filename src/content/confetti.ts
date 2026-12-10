@@ -28,9 +28,12 @@ export async function celebrate(from: Element, color?: string) {
 	const dpr = devicePixelRatio || 1;
 	const canvas = document.createElement("canvas");
 	canvas.className = "kc-confetti";
-	canvas.width = innerWidth * dpr;
-	canvas.height = innerHeight * dpr;
 	document.body.append(canvas);
+	// CSS owns the box (the viewport); the bitmap only adds density, so a
+	// scrollbar or zoom can never shift what we draw.
+	const box = canvas.getBoundingClientRect();
+	canvas.width = box.width * dpr;
+	canvas.height = box.height * dpr;
 	const ctx = canvas.getContext("2d")!;
 	ctx.scale(dpr, dpr);
 
@@ -56,7 +59,7 @@ export async function celebrate(from: Element, color?: string) {
 	const frame = (now: number) => {
 		const dt = Math.min(2, (now - last) / 16.7);
 		last = now;
-		ctx.clearRect(0, 0, innerWidth, innerHeight);
+		ctx.clearRect(0, 0, box.width, box.height);
 		let alive = 0;
 		for (const b of bits) {
 			b.vy += 0.28 * dt; // gravity
@@ -65,7 +68,7 @@ export async function celebrate(from: Element, color?: string) {
 			b.y += b.vy * dt;
 			b.angle += b.spin * dt;
 			b.life -= 0.011 * dt;
-			if (b.life <= 0 || b.y > innerHeight + 20) continue;
+			if (b.life <= 0 || b.y > box.height + 20) continue;
 			alive++;
 			ctx.save();
 			ctx.globalAlpha = Math.min(1, b.life * 1.6);
