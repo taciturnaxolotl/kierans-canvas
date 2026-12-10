@@ -11,10 +11,10 @@ The canonical repo for this is hosted on tangled over at [`https://tangled.org/d
 
 <p align="center">
     <a href="https://chromewebstore.google.com/detail/fjildnhkcimloofioiokkjbclmhccegg">
-        <img src="https://img.shields.io/badge/Get%20it%20on-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Get it on the Chrome Web Store" />
+        <img src="docs/chrome-store-badge.svg" alt="Get it on the Chrome Web Store" width="216" height="60" />
     </a>
     <a href="https://addons.mozilla.org/firefox/addon/kieran-s-canvas-improvements/">
-        <img src="https://img.shields.io/badge/Get%20it%20on-Firefox%20Add--ons-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Get it on Firefox Add-ons" />
+        <img src="docs/get-the-addon.svg" alt="Get the add-on for Firefox" width="172" height="60" />
     </a>
 </p>
 
